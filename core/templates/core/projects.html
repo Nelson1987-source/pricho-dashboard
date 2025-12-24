@@ -1,190 +1,347 @@
 {% extends "core/base.html" %}
 {% load widget_tweaks %}
-{% block title %}Projects - Life Concern{% endblock %}
 
+{% block title %}Projects - Life Concern{% endblock %}
 {% block content %}
-<!-- Page Header (Enhanced) -->
-<div class="mb-4 text-center">
-  <h1 class="display-5 fw-bold text-primary mb-2">📂 Projects</h1>
-  <p class="lead text-secondary fst-italic mb-0">
-    Easily manage and track all your organisational projects in one place.
-  </p>
-  <a href="{% url 'project_add' %}" class="btn btn-success btn-sm mt-3">
+<!-- Page Header -->
+<header class="py-4" style="background-color:#0d3b66; color:white;">
+  <div class="container text-center">
+    <h2 class="fw-bold mb-2" style="font-size:1.75rem;">📂 Projects</h2>
+    <p class="lead fst-italic mb-0" style="font-size:0.95rem;">
+      Easily manage and track all your organisational projects in one place.
+    </p>
+  </div>
+</header>
+
+<!-- Add New Project Button -->
+<div class="container text-end my-3">
+  <a href="{% url 'project_add' %}" class="btn btn-success btn-sm">
     <i class="fas fa-plus me-1"></i> Add New Project
   </a>
 </div>
 
-<!-- Projects List -->
-<div class="card shadow-sm p-3">
-
-  <!-- Instructional Text -->
-  <div class="mb-3">
-    <p class="text-primary fw-semibold small mb-2">
-      Click on <span class="badge bg-info text-dark">View KPIs</span> to add and edit indicators, entries, and targets for your project.<br>
-      Use the <span class="badge bg-success text-dark">Facilities</span> button to link facilities to projects for mapping.
-    </p>
+<!-- Filter Bar -->
+<div class="container mb-3">
+  <div class="d-flex gap-2 justify-content-start">
+    <button class="btn btn-outline-primary filter-btn" data-status="All">All</button>
+    <button class="btn btn-outline-success filter-btn" data-status="Active">Active</button>
+    <button class="btn btn-outline-secondary filter-btn" data-status="Completed">Completed</button>
+    <button class="btn btn-outline-primary filter-btn" data-status="Upcoming">Upcoming</button>
   </div>
-
-  {% if projects %}
-    <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th style="width:5%;">#</th>
-            <th style="width:20%;">Name</th>
-            <th>Description</th>
-            <th class="text-end" style="width:1%;">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for project in projects %}
-          <tr>
-            <td class="fw-semibold">{{ forloop.counter }}</td>
-            <td>
-              <i class="fas fa-folder text-primary me-2"></i>
-              <strong>{{ project.name }}</strong>
-              <a href="{% url 'project_detail' project.id %}" class="badge bg-info text-dark ms-2 text-decoration-none">
-                View KPIs
-              </a>
-            </td>
-            <td class="text-muted">
-              {% if project.description %}
-                {{ project.description }}
-              {% else %}
-                <span class="fst-italic">No description available.</span>
-              {% endif %}
-            </td>
-            <td class="text-nowrap text-end">
-              <a href="{% url 'project_detail' project.id %}" class="btn btn-primary btn-sm btn-auto">
-                <i class="fas fa-chart-line me-1"></i> View KPIs
-              </a>
-              <a href="{% url 'project_edit' project.id %}" class="btn btn-warning btn-sm btn-auto">
-                <i class="fas fa-edit me-1"></i> Edit
-              </a>
-              <a href="{% url 'project_delete' project.id %}" 
-                 class="btn btn-danger btn-sm btn-auto"
-                 onclick="return confirm('Are you sure you want to delete this project?');">
-                <i class="fas fa-trash-alt me-1"></i> Delete
-              </a>
-              <button class="btn btn-success btn-sm btn-auto ms-1" type="button" 
-                      data-bs-toggle="collapse" 
-                      data-bs-target="#facilitiesCollapse{{ project.id }}" 
-                      aria-expanded="false" 
-                      aria-controls="facilitiesCollapse{{ project.id }}">
-                <i class="fas fa-map-marker-alt me-1"></i> Manage Facilities
-              </button>
-            </td>
-          </tr>
-
-          <!-- Collapsible Facilities Selection Row -->
-          <tr class="table-light">
-            <td colspan="4" class="p-0 border-0">
-              <div class="collapse" id="facilitiesCollapse{{ project.id }}">
-                <div class="p-3 border-top bg-white">
-                  <form class="facilities-form" method="post" data-project-id="{{ project.id }}">
-                    {% csrf_token %}
-                    <div class="d-flex flex-wrap gap-2 align-items-center">
-                      {% for facility in all_facilities %}
-                        <div class="form-check me-3">
-                          <input class="form-check-input" type="checkbox" 
-                                 name="facilities" value="{{ facility.id }}" 
-                                 id="facility{{ project.id }}_{{ facility.id }}"
-                                 {% if facility in project.facilities.all %}checked{% endif %}>
-                          <label class="form-check-label" for="facility{{ project.id }}_{{ facility.id }}">
-                            {{ facility.name }}
-                          </label>
-                        </div>
-                      {% endfor %}
-                      <button type="submit" class="btn btn-success btn-sm ms-2">
-                        <i class="fas fa-save me-1"></i> Save Facilities
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            </td>
-          </tr>
-
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  {% else %}
-    <div class="card text-center p-5 border-0 bg-light">
-      <div class="mb-3">
-        <i class="fas fa-rocket fa-3x text-primary"></i>
-      </div>
-      <h5 class="fw-semibold">No projects found</h5>
-      <p class="text-muted mb-3">Get started by creating your first project and tracking its indicators.</p>
-      <a href="{% url 'project_add' %}" class="btn btn-primary btn-sm">
-        <i class="fas fa-plus me-1"></i> Add Your First Project
-      </a>
-    </div>
-  {% endif %}
 </div>
 
-<!-- Success Toast -->
-<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 11">
+<!-- Projects List -->
+<div class="container mb-4">
+  <div class="card shadow-sm p-3">
+    <div class="text-center mb-3">
+      <p class="text-primary fw-semibold small mb-0">
+        Click on <span class="badge bg-info text-dark">View KPIs</span> to manage indicators, entries, and targets — 
+        Use <span class="badge bg-success text-dark">Facilities</span> or <span class="badge bg-info text-dark">Districts</span> to view linked data.
+      </p>
+    </div>
+
+    {% if projects_with_status %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width:5%;">#</th>
+              <th style="width:20%;">Project & Donors</th>
+              <th style="width:15%;">Coordinator</th>
+              <th style="width:25%;">Description</th>
+              <th style="width:20%;">Timeline & Status</th>
+              <th class="text-end" style="width:15%;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in projects_with_status %}
+            {% with project=item.project %}
+              <tr class="project-row" data-status="{{ item.status_text }}" style="background-color:#f9f9f9;">
+                <td class="fw-semibold">{{ forloop.counter }}</td>
+
+                <!-- Project + Donors -->
+                <td>
+                  <i class="fas fa-folder text-primary me-2"></i>
+                  <strong>{{ project.name }}</strong>
+
+                  <div class="small text-muted mt-1">
+
+                    {# ===== Donors Section ===== #}
+                    {% if item.main_donor or item.donors %}
+
+                      {% if item.main_donor %}
+                        <div>
+                          <strong>Main Donor:</strong>
+                          <a href="{% url 'donor_detail' item.main_donor.id %}" class="text-decoration-none text-dark">
+                            {{ item.main_donor.name }}
+                          </a>
+                        </div>
+                      {% endif %}
+
+                      {% if item.donors %}
+                        <div style="margin-top: 2px;">
+                          <strong>Additional Donors:</strong>
+                          <ul class="mb-0 ps-3">
+                            {% for donor in item.donors %}
+                              <li>
+                                <a href="{% url 'donor_detail' donor.id %}" class="text-decoration-none text-muted">
+                                  {{ donor.name }}
+                                </a>
+                              </li>
+                            {% endfor %}
+                          </ul>
+                        </div>
+                      {% endif %}
+
+                    {% else %}
+                      <span class="fst-italic">No donors</span>
+                    {% endif %}
+
+                  </div>
+                </td>
+
+
+
+                <!-- Coordinator -->
+                <td class="small text-muted">
+                  {% if project.coordinator %}
+                    {{ project.coordinator.first_name }} {{ project.coordinator.last_name }}
+                    {% if not project.coordinator.is_active %} (Inactive){% endif %}
+                  {% else %}
+                    <span class="fst-italic">Not assigned</span>
+                  {% endif %}
+                </td>
+
+                <!-- Description -->
+                <td class="text-muted small" style="font-size:0.85rem;">
+                  {% if project.description %}
+                    {{ project.description }}
+                  {% else %}
+                    <span class="fst-italic">No description available.</span>
+                  {% endif %}
+                </td>
+
+                <!-- Timeline & Status -->
+                <td class="text-muted small">
+                  <div class="mb-1">
+                    <strong>Start:</strong> {% if project.start_date %}{{ project.start_date|date:"M d, Y" }}{% else %}N/A{% endif %}<br>
+                    <strong>End:</strong> {% if project.end_date %}{{ project.end_date|date:"M d, Y" }}{% else %}N/A{% endif %}
+                  </div>
+                  <!-- Progress Bar with Tooltip & Color -->
+                  <div class="progress mb-1" style="height:10px;" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ item.progress_percent }}%">
+                    <div class="progress-bar" role="progressbar" style="width:0%;" aria-valuenow="{{ item.progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+                  <span class="badge 
+                    {% if item.status_text == 'Active' %}bg-success
+                    {% elif item.status_text == 'Upcoming' %}bg-primary
+                    {% elif item.status_text == 'Completed' %}bg-secondary
+                    {% else %}bg-dark{% endif %}">
+                    {{ item.status_text }}
+                  </span>
+                  {% if item.recommendation %}
+                    <div class="mt-1 small text-warning fw-semibold">
+                      <i class="fas fa-exclamation-circle me-1"></i> {{ item.recommendation }}
+                    </div>
+                  {% endif %}
+                </td>
+
+                <!-- Actions -->
+                <td class="text-nowrap text-end">
+                  <a href="{% url 'project_detail' project.id %}" class="btn btn-primary btn-sm btn-auto">
+                    <i class="fas fa-chart-line me-1"></i> View KPIs
+                  </a>
+                  <a href="{% url 'project_edit' project.id %}" class="btn btn-warning btn-sm btn-auto">
+                    <i class="fas fa-edit me-1"></i> Edit
+                  </a>
+                  <a href="{% url 'project_delete' project.id %}" 
+                     class="btn btn-danger btn-sm btn-auto"
+                     onclick="return confirm('Are you sure you want to delete this project?');">
+                    <i class="fas fa-trash-alt me-1"></i> Delete
+                  </a>
+                  <button class="btn btn-success btn-sm btn-auto ms-1" type="button"
+                          data-bs-toggle="collapse"
+                          data-bs-target="#facilitiesCollapse{{ project.id }}"
+                          aria-expanded="false">
+                    <i class="fas fa-map-marker-alt me-1"></i> Facilities
+                  </button>
+                  <button class="btn btn-info btn-sm btn-auto ms-1" type="button"
+                          data-bs-toggle="collapse"
+                          data-bs-target="#districtsCollapse{{ project.id }}"
+                          aria-expanded="false">
+                    <i class="fas fa-map me-1"></i> Districts
+                  </button>
+                </td>
+              </tr>
+
+              <!-- Accordion for Facilities & Districts -->
+              <tr class="table-light">
+                <td colspan="6" class="p-0 border-0">
+                  <div class="accordion" id="accordion{{ project.id }}">
+                    <!-- Facilities -->
+                    <div class="accordion-item border-0">
+                      <div id="facilitiesCollapse{{ project.id }}" class="accordion-collapse collapse" data-bs-parent="#accordion{{ project.id }}">
+                        <div class="p-3 bg-white">
+                          <form class="facilities-form" method="post" data-project-id="{{ project.id }}">
+                            {% csrf_token %}
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                              {% for facility in all_facilities %}
+                                <div class="form-check me-3">
+                                  <input class="form-check-input" type="checkbox"
+                                         name="facilities" value="{{ facility.id }}"
+                                         id="facility{{ project.id }}_{{ facility.id }}"
+                                         {% if facility in project.facilities.all %}checked{% endif %}>
+                                  <label class="form-check-label" for="facility{{ project.id }}_{{ facility.id }}">
+                                    {{ facility.name }}
+                                  </label>
+                                </div>
+                              {% endfor %}
+                              <button type="submit" class="btn btn-success btn-sm ms-2">
+                                <i class="fas fa-save me-1"></i> Save Facilities
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                    <!-- Districts -->
+                    <div class="accordion-item border-0">
+                      <div id="districtsCollapse{{ project.id }}" class="accordion-collapse collapse" data-bs-parent="#accordion{{ project.id }}">
+                        <div class="p-3 bg-white">
+                          <form class="districts-form" method="post" data-project-id="{{ project.id }}">
+                            {% csrf_token %}
+                            <input type="hidden" name="districts_submit" value="1">
+                            <h6 class="fw-bold text-secondary mb-2">
+                              <i class="fas fa-map text-info me-1"></i> Linked Districts
+                            </h6>
+                            <div class="d-flex flex-wrap gap-2 align-items-center">
+                              {% for district in all_districts %}
+                                <div class="form-check me-3">
+                                  <input class="form-check-input" type="checkbox"
+                                         name="districts" value="{{ district.id }}"
+                                         id="district{{ project.id }}_{{ district.id }}"
+                                         {% if district.id in item.district_ids %}checked{% endif %}>
+                                  <label class="form-check-label" for="district{{ project.id }}_{{ district.id }}">
+                                    {{ district.name }}
+                                  </label>
+                                </div>
+                              {% endfor %}
+                              <button type="submit" class="btn btn-info btn-sm ms-2">
+                                <i class="fas fa-save me-1"></i> Save Districts
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+
+            {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card text-center p-5 border-0 bg-light">
+        <div class="mb-3">
+          <i class="fas fa-rocket fa-3x text-primary"></i>
+        </div>
+        <h5 class="fw-semibold">No projects found</h5>
+        <p class="text-muted mb-3">Get started by creating your first project and tracking its indicators.</p>
+        <a href="{% url 'project_add' %}" class="btn btn-primary btn-sm">
+          <i class="fas fa-plus me-1"></i> Add Your First Project
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Toasts -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:11;">
   <div id="facilityToast" class="toast align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
     <div class="d-flex">
-      <div class="toast-body">
-        Facilities updated successfully!
-      </div>
+      <div class="toast-body">Facilities updated successfully!</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  </div>
+  <div id="districtToast" class="toast align-items-center text-white bg-info border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body">Districts updated successfully!</div>
       <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
     </div>
   </div>
 </div>
 
-<!-- Custom CSS for auto-width buttons -->
+<!-- Custom CSS -->
 <style>
-  .btn-auto {
-    width: auto !important;
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
+  .btn-auto { width:auto !important; padding:0.25rem 0.5rem !important; display:inline-flex; align-items:center; justify-content:center; }
+  tbody tr { transition: background-color 0.2s ease; }
+  tbody tr:hover { background-color:#e9f7ff; }
+  .badge { font-size:0.75rem; padding:0.4em 0.6em; border-radius:0.5rem; }
+  .project-row { transition: all 0.3s; }
+  .progress-bar { transition: width 1s ease-in-out; }
 </style>
 
-<!-- AJAX Script to save facilities without reload -->
+<!-- AJAX & Animation Scripts -->
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-  const forms = document.querySelectorAll(".facilities-form");
-  forms.forEach(form => {
+  // Initialize tooltips
+  const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+  tooltipTriggerList.map(function (el) { return new bootstrap.Tooltip(el); });
+
+  // Animate progress bars with color coding
+  document.querySelectorAll('.progress-bar').forEach(bar => {
+    const value = parseInt(bar.getAttribute('aria-valuenow'));
+    setTimeout(() => {
+      bar.style.width = value + '%';
+      if(value < 30) bar.style.backgroundColor = '#dc3545'; // red
+      else if(value <= 70) bar.style.backgroundColor = '#ffc107'; // yellow
+      else bar.style.backgroundColor = '#28a745'; // green
+    }, 200);
+  });
+
+  // Facilities AJAX
+  document.querySelectorAll(".facilities-form").forEach(form => {
     form.addEventListener("submit", function(e) {
       e.preventDefault();
       const projectId = form.dataset.projectId;
       const url = "{% url 'projects' %}";
       const csrfToken = form.querySelector('[name=csrfmiddlewaretoken]').value;
-
-      // Collect checked facilities
-      const facilities = [];
-      form.querySelectorAll('input[name="facilities"]:checked').forEach(cb => {
-        facilities.push(cb.value);
-      });
-
+      const facilities = Array.from(form.querySelectorAll('input[name="facilities"]:checked')).map(cb => cb.value);
       fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRFToken": csrfToken,
-        },
-        body: JSON.stringify({ project_id: projectId, facilities: facilities })
-      })
-      .then(response => {
-        if(response.ok) {
-          const toastEl = document.getElementById('facilityToast');
-          const toast = new bootstrap.Toast(toastEl);
-          toast.show();
-        } else {
-          alert("Error saving facilities. Try again.");
-        }
-      })
-      .catch(err => alert("Error saving facilities: " + err));
+        method:"POST",
+        headers:{ "Content-Type":"application/json", "X-CSRFToken": csrfToken },
+        body:JSON.stringify({ project_id: projectId, facilities: facilities })
+      }).then(r=>{ if(r.ok){ new bootstrap.Toast(document.getElementById('facilityToast')).show(); } else { alert("Error saving facilities."); } }).catch(err=>alert("Error saving facilities: "+err));
+    });
+  });
+
+  // Districts AJAX
+  document.querySelectorAll(".districts-form").forEach(form => {
+    form.addEventListener("submit", function(e) {
+      e.preventDefault();
+      const projectId = form.dataset.projectId;
+      const url = "{% url 'projects' %}";
+      const csrfToken = form.querySelector('[name=csrfmiddlewaretoken]').value;
+      const districts = Array.from(form.querySelectorAll('input[name="districts"]:checked')).map(cb => cb.value);
+      fetch(url, {
+        method:"POST",
+        headers:{ "Content-Type":"application/json", "X-CSRFToken": csrfToken },
+        body:JSON.stringify({ project_id: projectId, districts: districts })
+      }).then(r=>{ if(r.ok){ new bootstrap.Toast(document.getElementById('districtToast')).show(); } else { alert("Error saving districts."); } }).catch(err=>alert("Error saving districts: "+err));
+    });
+  });
+
+  // Filter buttons
+  const filterButtons = document.querySelectorAll(".filter-btn");
+  const rows = document.querySelectorAll(".project-row");
+  filterButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const status = btn.dataset.status;
+      rows.forEach(row => { row.style.display = (status === "All" || row.dataset.status === status) ? "" : "none"; });
     });
   });
 });
 </script>
-
 {% endblock %}

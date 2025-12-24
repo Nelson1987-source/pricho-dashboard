@@ -1,0 +1,317 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% load humanize %}
+{% load custom_tags %}
+
+{% block title %}Proposal Tracker | PRICHO Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- ===== Page Header ===== -->
+  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap">
+    <div class="me-3">
+      <h3 class="fw-bold text-primary fade-in mb-1">
+        <i class="bi bi-clipboard-data"></i> Proposal Tracker
+      </h3>
+      <p class="text-muted fst-italic mb-1">
+        Keep the momentum going! Every proposal brings us closer to making a bigger impact through effective fundraising.
+      </p>
+      <a href="{% url 'proposal_reports' %}" class="btn btn-sm btn-success mt-1">
+        <i class="bi bi-bar-chart-line"></i> View Current Proposal Statistics
+      </a>
+    </div>
+
+    <!-- Year filter -->
+    <form method="get" class="d-flex align-items-center mt-1">
+      <label class="me-2 fw-semibold small">Filter by Year:</label>
+      <select name="year" class="form-select form-select-sm" style="width: 150px" onchange="this.form.submit()">
+        {% for y in 2025|get_range_backward:5 %}
+          <option value="{{ y }}" {% if filter_year|stringformat:'s' == y|stringformat:'s' %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <!-- ===== Alerts ===== -->
+  {% if messages %}
+    <div class="mb-3">
+      {% for message in messages %}
+        {% if forloop.first %}
+          <div class="alert alert-{{ message.tags }} alert-dismissible fade show small" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
+          </div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- ===== Add Proposal Form ===== -->
+  <div class="card mb-4 shadow-sm">
+    <div class="card-header bg-light fw-bold small">Add New Proposal</div>
+    <div class="card-body">
+      <form method="post" action="{% url 'proposal_tracker' %}" novalidate>
+        {% csrf_token %}
+        <div class="row g-2">
+          <!-- Status, Team Lead, Type, Thematic Focus -->
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Status</label>
+            <select name="status" class="form-select form-select-sm" required>
+              <option value="">-- Select Status --</option>
+              {% for s in status_options %}
+                <option value="{{ s }}">{{ status_emojis|get_item:s }} {{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Team Lead</label>
+            <select name="team_lead" class="form-select form-select-sm">
+              <option value="">-- Select User --</option>
+              {% for u in users %}<option value="{{ u.id }}">{{ u.get_full_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Type</label>
+            <select name="type_of_application" class="form-select form-select-sm">
+              <option value="">-- Select Type --</option>
+              {% for t in type_options %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Thematic Focus</label>
+            <input type="text" name="thematic_focus" class="form-control form-control-sm" placeholder="Enter thematic area">
+          </div>
+
+          <!-- Project Title, Links, Amount, Funder -->
+          <div class="col-md-6">
+            <label class="form-label fw-semibold small">Project Title</label>
+            <input type="text" name="project_title" class="form-control form-control-sm" placeholder="Enter project title">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Link to Call</label>
+            <input type="url" name="link_to_call" class="form-control form-control-sm" placeholder="https://example.com/call">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Link to Drive</label>
+            <input type="url" name="link_to_google_drive" class="form-control form-control-sm" placeholder="https://drive.google.com/...">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Amount</label>
+            <input type="text" name="amount" class="form-control form-control-sm" pattern="\d*" placeholder="Whole number">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Funder</label>
+            <input type="text" name="funder" class="form-control form-control-sm" placeholder="Donor or organization">
+          </div>
+
+          <!-- Dates, Next Year, Feedback -->
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Start Date</label>
+            <input type="text" name="start_date" class="form-control form-control-sm" placeholder="DD/MM/YYYY">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Due Date</label>
+            <input type="text" name="due_on" class="form-control form-control-sm" placeholder="DD/MM/YYYY">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Next Year?</label>
+            <select name="available_next_year" class="form-select form-select-sm">
+              <option value="">-- Select --</option>
+              {% for opt in next_year_options %}<option value="{{ opt }}">{{ opt }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold small">Feedback</label>
+            <input type="text" name="feedback" class="form-control form-control-sm" placeholder="Enter feedback text or URL">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold small">Feedback Date</label>
+            <input type="text" name="feedback_date" class="form-control form-control-sm" placeholder="DD/MM/YYYY">
+          </div>
+        </div>
+
+        <div class="mt-3 text-end">
+          <button type="submit" class="btn btn-primary btn-sm px-3">
+            <i class="bi bi-save"></i> Save Proposal
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===== Proposals Table ===== -->
+  <div class="card shadow-sm">
+    <div class="card-header bg-light fw-bold small">All Proposals</div>
+    <div class="card-body table-responsive">
+      <table class="table table-bordered table-hover align-middle small" style="font-size:0.75rem;">
+        <thead class="table-dark text-white">
+          <tr>
+            <th style="width:90px;">Status</th>
+            <th>Project Title</th>
+            <th style="width:120px;">Team Lead</th>
+            <th>Type</th>
+            <th>Thematic Area</th>
+            <th>Funder</th>
+            <th style="width:90px;">Amount</th>
+            <th style="width:100px;">Start Date</th>
+            <th style="width:120px;">Due On</th>
+            <th style="width:80px;">Next Year?</th>
+            <th style="width:100px;">Feedback Date</th>
+            <th>Feedback</th>
+            <th class="text-center" style="width:100px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in proposals %}
+          <tr>
+            <td>{{ status_emojis|get_item:p.status }} {{ p.status }}</td>
+            <td>{{ p.project_title }}</td>
+            <td>{{ p.team_lead.get_full_name }}</td>
+            <td>{{ p.type_of_application }}</td>
+            <td>{{ p.thematic_focus }}</td>
+            <td>
+              {% if p.link_to_call %}
+                <a href="{{ p.link_to_call }}" target="_blank" class="text-decoration-none">{{ p.funder }}</a>
+              {% else %}
+                {{ p.funder }}
+              {% endif %}
+            </td>
+            <td>{{ p.amount|floatformat:0|intcomma }}</td>
+            <td>{{ p.start_date|date:"j-M-Y" }}</td>
+            <td>{{ p.due_on|date:"j-M-Y" }}</td>
+            <td>{{ p.available_next_year }}</td>
+            <td>{{ p.feedback_date|date:"j-M-Y" }}</td>
+            <td>{{ p.feedback }}</td>
+            <td class="text-center">
+              <button type="button" class="btn btn-sm btn-success px-2 me-1" 
+                      data-bs-toggle="modal" data-bs-target="#editModal{{ p.id }}">
+                Edit
+              </button>
+              <form action="{% url 'proposal_delete' p.id %}" method="post" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-danger px-2" onclick="return confirm('Delete this proposal?')">Delete</button>
+              </form>
+            </td>
+          </tr>
+
+          <!-- ===== Edit Modal ===== -->
+          <div class="modal fade" id="editModal{{ p.id }}" tabindex="-1">
+            <div class="modal-dialog modal-lg modal-dialog-scrollable">
+              <div class="modal-content">
+                <form method="post" action="{% url 'proposal_edit' p.id %}">
+                  {% csrf_token %}
+                  <div class="modal-header bg-light">
+                    <h5 class="modal-title fw-bold small">Edit Proposal: {{ p.project_title }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                  </div>
+                  <div class="modal-body">
+                    <div class="row g-2 small">
+                      <!-- Status, Team Lead, Type, Thematic, etc -->
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Status</label>
+                        <select name="status" class="form-select form-select-sm">
+                          {% for s in status_options %}
+                            <option value="{{ s }}" {% if s == p.status %}selected{% endif %}>{{ status_emojis|get_item:s }} {{ s }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Team Lead</label>
+                        <select name="team_lead" class="form-select form-select-sm">
+                          <option value="">-- Select User --</option>
+                          {% for u in users %}
+                            <option value="{{ u.id }}" {% if u.get_full_name == p.team_lead.get_full_name %}selected{% endif %}>{{ u.get_full_name }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Type</label>
+                        <select name="type_of_application" class="form-select form-select-sm">
+                          {% for t in type_options %}
+                            <option value="{{ t }}" {% if t == p.type_of_application %}selected{% endif %}>{{ t }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Thematic Focus</label>
+                        <input type="text" name="thematic_focus" value="{{ p.thematic_focus }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Project Title</label>
+                        <input type="text" name="project_title" value="{{ p.project_title }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Link to Call</label>
+                        <input type="url" name="link_to_call" value="{{ p.link_to_call }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Link to Drive</label>
+                        <input type="url" name="link_to_google_drive" value="{{ p.link_to_google_drive }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Amount</label>
+                        <input type="text" name="amount" value="{{ p.amount }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Funder</label>
+                        <input type="text" name="funder" value="{{ p.funder }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Start Date</label>
+                        <input type="text" name="start_date" value="{{ p.start_date|date:'d/m/Y' }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Due Date</label>
+                        <input type="text" name="due_on" value="{{ p.due_on|date:'d/m/Y' }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Next Year?</label>
+                        <select name="available_next_year" class="form-select form-select-sm">
+                          {% for opt in next_year_options %}
+                            <option value="{{ opt }}" {% if opt == p.available_next_year %}selected{% endif %}>{{ opt }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label fw-semibold small">Feedback</label>
+                        <input type="text" name="feedback" value="{{ p.feedback }}" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-3">
+                        <label class="form-label fw-semibold small">Feedback Date</label>
+                        <input type="text" name="feedback_date" value="{{ p.feedback_date|date:'d/m/Y' }}" class="form-control form-control-sm">
+                      </div>
+                    </div>
+                  </div>
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">Save Changes</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          {% endfor %}
+          {% if proposals|length == 0 %}
+          <tr>
+            <td colspan="13" class="text-center text-muted small">No proposals found.</td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  const amountInputs = document.querySelectorAll('input[name="amount"]');
+  amountInputs.forEach(function(input) {
+    input.addEventListener("input", function() {
+      this.value = this.value.replace(/[.,]/g, '');
+    });
+  });
+});
+</script>
+{% endblock %}

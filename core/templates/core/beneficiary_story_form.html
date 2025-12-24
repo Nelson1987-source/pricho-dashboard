@@ -1,0 +1,132 @@
+{% extends 'core/base.html' %}
+{% load widget_tweaks %}
+{% load static %}
+{% load custom_tags %}
+
+{% block content %}
+<div class="container mt-4">
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">
+                {% if mode == "edit" %}Edit Story{% else %}Add New Story{% endif %}
+            </h5>
+        </div>
+        <div class="card-body">
+
+            <form id="storyForm" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="row g-3">
+
+                    <!-- Project -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Project</label>
+                        {{ form.project|add_class:"form-select" }}
+                        <small class="text-muted d-block">Auto-fills coordinator based on project.</small>
+                    </div>
+
+                    <!-- Coordinator -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Coordinator</label>
+                        {{ form.coordinator|add_class:"form-select" }}
+                    </div>
+
+                    <!-- Facility -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Facility</label>
+                        {{ form.facility|add_class:"form-select" }}
+                    </div>
+
+                    <!-- District -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">District</label>
+                        {{ form.district|add_class:"form-select" }}
+                    </div>
+
+                    <!-- Donor -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Donor</label>
+                        {{ form.donor|add_class:"form-select" }}
+                    </div>
+
+                    <!-- Image -->
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">Image</label>
+                        {{ form.image|add_class:"form-control" }}
+                        {% if form.instance and form.instance.image %}
+                            <small class="d-block mt-1 text-muted">
+                                Current: <a href="{{ form.instance.image.url }}" target="_blank">View Image</a>
+                            </small>
+                        {% endif %}
+                    </div>
+
+                    <!-- Story Title -->
+                    <div class="col-12">
+                        <label class="form-label fw-bold">Story Title</label>
+                        {{ form.title|add_class:"form-control" }}
+                    </div>
+
+                    <!-- Story Text -->
+                    <div class="col-12">
+                        <label class="form-label fw-bold">Story</label>
+                        {{ form.full_story|add_class:"form-control" }}
+                        <small class="text-muted d-block">Ensure the story is written in paragraphs for improved readability.</small>
+                    </div>
+
+                </div>
+
+                <!-- Form Buttons -->
+                <div class="mt-4 d-flex justify-content-end gap-2">
+                    <button type="submit" class="btn btn-primary px-4">
+                        Save Story
+                    </button>
+                    <a href="{% url 'beneficiary_stories' %}" class="btn btn-secondary px-4">
+                        Cancel
+                    </a>
+                </div>
+            </form>
+
+        </div>
+    </div>
+
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const projectSelect = document.querySelector('#id_project');
+    const coordinatorSelect = document.querySelector('#id_coordinator');
+    const storyField = document.querySelector('#id_full_story'); // updated to match form field name
+
+    // Make story field editable
+    if (storyField) {
+        storyField.removeAttribute('readonly');
+        storyField.removeAttribute('disabled');
+    }
+
+    // Project → Coordinator mapping
+    const projectCoordinators = {
+        {% for pid, cid in project_coordinators.items %}
+            "{{ pid }}": "{{ cid }}",
+        {% endfor %}
+    };
+
+    function updateCoordinator() {
+        const pid = projectSelect.value;
+        const coordId = projectCoordinators[pid] || "";
+        if (coordId && coordinatorSelect) {
+            coordinatorSelect.value = coordId;
+            coordinatorSelect.dispatchEvent(new Event('change'));
+        }
+    }
+
+    if (projectSelect && coordinatorSelect) {
+        // Update when project changes
+        projectSelect.addEventListener('change', updateCoordinator);
+
+        // Initialize on page load
+        updateCoordinator();
+    }
+});
+</script>
+{% endblock content %}

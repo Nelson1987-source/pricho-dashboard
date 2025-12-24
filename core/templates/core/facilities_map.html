@@ -7,7 +7,7 @@
 <div class="container-fluid py-4" style="background-color:#f5f6fa;">
   <h2 class="text-primary mb-4">Project Facilities Map</h2>
 
-  <!-- ---------------- Year Filter ---------------- -->
+  <!-- Year Filter -->
   <form method="get" id="yearFilterForm" class="mb-3">
     <label for="year" class="form-label fw-bold">Select Year:</label>
     <select name="year" id="year" class="form-select d-inline-block w-auto" onchange="this.form.submit()">
@@ -17,7 +17,7 @@
     </select>
   </form>
 
-  <!-- ---------------- Add / Edit Facility Form ---------------- -->
+  <!-- Add/Edit Facility Form -->
   <div class="card mb-4 shadow-sm">
     <div class="card-header bg-primary text-white">
       <h5 class="mb-0">Add / Edit Facility</h5>
@@ -57,7 +57,7 @@
     </div>
   </div>
 
-  <!-- ---------------- Map Section ---------------- -->
+  <!-- Map Section -->
   <div class="card shadow-sm">
     <div class="card-header bg-info text-white">
       <h5 class="mb-0">Map of Project Facilities</h5>
@@ -68,231 +68,183 @@
   </div>
 </div>
 
-<!-- ---------------- Leaflet & MarkerCluster CSS ---------------- -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
-
-<!-- ---------------- Leaflet & MarkerCluster JS ---------------- -->
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<!-- Leaflet -->
+<link rel="stylesheet" href="{% static 'leaflet/leaflet.css' %}">
+<script src="{% static 'leaflet/leaflet.js' %}"></script>
 
 <script>
-var map = L.map('map').setView([0, 0], 2);
+// Initialize map
+var map = L.map('map').setView([-13.3, 34.0], 7);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap contributors'
 }).addTo(map);
 
-var markers = L.markerClusterGroup({
-    showCoverageOnHover: false,
-    maxClusterRadius: 40,
-    spiderfyOnMaxZoom: true,
-    removeOutsideVisibleBounds: false,
-    iconCreateFunction: function (cluster) {
-        var children = cluster.getAllChildMarkers();
-        var names = children.map(m => m.getTooltip().getContent().split("<br>")[0]);
-        var label = names.slice(0, 3).join("<br>");
-        if (names.length > 3) label += "<br><em>+" + (names.length - 3) + " more</em>";
+var facilities = {{ facilities_json|default:"[]"|safe }};
+var activeDistricts = {{ active_districts|default:"[]"|safe }};
+var districtsGeoJSON = {{ districts_geojson|safe }}; // Preloaded from view
+var districtsLayer;
 
-        return L.divIcon({
-            html: `<div class="cluster-tooltip">${label}</div>`,
-            className: "custom-cluster",
-            iconSize: [1, 1]
-        });
-    }
-});
+// Teardrop marker
+function createMarker(color="#00bfff"){
+    return L.divIcon({
+        html: `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="40" viewBox="0 0 24 24" fill="${color}"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7z"/></svg>`,
+        className: "",
+        iconSize: [30,40],
+        iconAnchor: [15,40],
+        popupAnchor: [0,-40]
+    });
+}
 
-var facilities = {{ facilities_json|safe }};
-var tooltips = [];
+// Color scale for districts
+function getColor(count,maxCount){
+    if(count===0) return 'rgba(204,229,255,0.3)';
+    var intensity = 0.3 + 0.4*(count/maxCount);
+    return `rgba(0,31,77,${intensity})`;
+}
 
+// Draw districts immediately
+function drawDistricts(geojson){
+    if(districtsLayer) map.removeLayer(districtsLayer);
+
+    var districtCounts = {}, maxCount=0;
+    facilities.forEach(f=>{
+        var d = f.district;
+        if(d){
+            districtCounts[d] = (districtCounts[d]||0)+1;
+            if(districtCounts[d]>maxCount) maxCount=districtCounts[d];
+        }
+    });
+
+    districtsLayer = L.geoJSON(geojson, {
+        style: function(feature){
+            var dname = feature.properties.shapeName || feature.properties.name;
+            var count = districtCounts[dname] || 0;
+            var fillColor = getColor(count,maxCount);
+            return {color:"#001f4d", fillColor:fillColor, fillOpacity:parseFloat(fillColor.split(',')[3]), weight:1};
+        },
+        onEachFeature: function(feature,layer){
+            var dname = feature.properties.shapeName || feature.properties.name || "District";
+            var count = districtCounts[dname] || 0;
+            layer.bindTooltip(`${dname} (${count})`, {permanent:false, direction:'center'});
+            layer.on('mouseover', function(){ this.setStyle({weight:2,color:'#ff6600',fillOpacity:0.7}); });
+            layer.on('mouseout', function(){
+                var fillColor = getColor(count,maxCount);
+                this.setStyle({weight:1,color:'#001f4d',fillColor:fillColor,fillOpacity:parseFloat(fillColor.split(',')[3])});
+            });
+        }
+    }).addTo(map);
+
+    addLegend(maxCount);
+}
+
+// Legend
+function addLegend(maxCount){
+    if(document.querySelector('.info.legend')) document.querySelector('.info.legend').remove();
+    var legend = L.control({position:'bottomright'});
+    legend.onAdd = function(map){
+        var div = L.DomUtil.create('div','info legend');
+        var grades = [];
+        for(var i=0;i<=5;i++) grades.push(Math.round(maxCount*i/5));
+        div.innerHTML="<b>Facilities Count</b><br>";
+        for(var i=0;i<grades.length;i++){
+            var color = getColor(grades[i], maxCount);
+            div.innerHTML+='<i style="background:'+color+'; width:18px; height:18px; float:left; margin-right:5px; opacity:1;"></i> '+grades[i]+(grades[i+1]? '&ndash;'+grades[i+1]+'<br>':'+');
+        }
+        return div;
+    };
+    legend.addTo(map);
+}
+
+// Facility markers
 function addMarkers(){
-    markers.clearLayers();
-    tooltips = [];
-    var coordsMap = {};
-
-    facilities.forEach(function(fac){
-        var lat = parseFloat(fac.latitude).toFixed(6);
-        var lng = parseFloat(fac.longitude).toFixed(6);
-        var key = lat + ',' + lng;
-        if(!coordsMap[key]) coordsMap[key] = [];
-        coordsMap[key].push(fac);
+    map.eachLayer(l=>{ if(l.options && l.options.icon) map.removeLayer(l); });
+    var delay=0;
+    facilities.forEach(fac=>{
+        var latlng=[parseFloat(fac.latitude),parseFloat(fac.longitude)];
+        setTimeout(()=>{
+            var marker=L.marker(latlng,{icon:createMarker(),draggable:true}).addTo(map);
+            marker.on('dragend',e=>{
+                var pos=e.target.getLatLng();
+                document.getElementById("id_latitude").value=pos.lat.toFixed(6);
+                document.getElementById("id_longitude").value=pos.lng.toFixed(6);
+            });
+            var totalPeople=fac.projects.reduce((sum,p)=>sum+(p.people_reached||0),0);
+            marker.bindTooltip(`${fac.name} (${totalPeople})`,{permanent:true,direction:'top',offset:[0,-20],className:'facility-label'});
+            marker.bindPopup(`<div class="d-flex flex-column">
+                <strong>District:</strong> ${fac.district||"-"}<br>
+                <button class="btn btn-sm btn-warning mb-1" onclick="editFacility(${fac.id}, '${fac.name}', ${latlng[0]}, ${latlng[1]}, [${fac.projects.map(p=>p.id).join(',')}])">Edit</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteFacility(${fac.id})">Delete</button>
+            </div>`);
+        },delay);
+        delay+=150;
     });
-
-    Object.keys(coordsMap).forEach(function(key){
-        var group = coordsMap[key];
-        var latlng = key.split(',').map(Number);
-
-        var names = group.map(f => `<b>${f.name}</b> (${f.projects.map(p=>p.name).join(', ')})`).join('<br>');
-
-        var circleMarker = L.circleMarker(latlng, {
-            radius: 10,
-            color: '#007bff',
-            fillColor: '#007bff',
-            fillOpacity: 0.6,
-            weight: 2
-        });
-
-        var tooltip = circleMarker.bindTooltip(
-          names,
-          { permanent: true, direction: 'top', offset: [0,-15], className: 'facility-tooltip', opacity: 0.9 }
-        );
-        tooltips.push(tooltip);
-
-        var first = group[0];
-        circleMarker.bindPopup(`
-          <div class="d-flex flex-column">
-            <button class="btn btn-sm btn-warning mb-1" onclick="editFacility(${first.id}, '${first.name}', ${latlng[0]}, ${latlng[1]}, [${first.projects.map(p=>p.id).join(',')}])">Edit</button>
-            <button class="btn btn-sm btn-danger" onclick="deleteFacility(${first.id})">Delete</button>
-          </div>
-        `);
-
-        // Hover popup for "People reached"
-        circleMarker.on('mouseover', function(){
-            var totalPeople = group.reduce((sum, f) => {
-                return sum + f.projects.reduce((s, p) => s + (p.people_reached || 0), 0);
-            }, 0);
-
-            this.bindTooltip(
-              `<div class="people-popup">People reached: ${totalPeople}</div>`,
-              { permanent: false, direction: 'right', offset: [10,0], className: 'people-tooltip' }
-            ).openTooltip();
-        });
-
-        circleMarker.on('mouseout', function(){
-            this.closeTooltip();
-            this.unbindTooltip(); // prevent overwriting permanent tooltip
-            this.bindTooltip(names, { permanent: true, direction: 'top', offset: [0,-15], className: 'facility-tooltip', opacity: 0.9 });
-        });
-
-        markers.addLayer(circleMarker);
-    });
-
-    map.addLayer(markers);
-    if(facilities.length > 0){
-        map.fitBounds(markers.getBounds(), {padding: [50,50]});
+    if(facilities.length>0){
+        var group=L.featureGroup(facilities.map(f=>L.marker([f.latitude,f.longitude])));
+        map.fitBounds(group.getBounds(),{padding:[50,50]});
     }
 }
 
+drawDistricts(districtsGeoJSON); // Draw districts immediately
 addMarkers();
 
-map.on('zoomend', function(){
-    var zoom = map.getZoom();
-    var scale = 1 + (zoom - map.getMinZoom())*0.05;
-    tooltips.forEach(function(t){
-      if(t._contentNode) t._contentNode.style.fontSize = (0.9 / scale) + 'rem';
-    });
-});
-markers.on('clusterclick', function(e){ e.layer.spiderfy(); });
-
-// ----------------- Edit / Cancel -----------------
-function editFacility(id, name, lat, lng, projectIds){
-    document.getElementById("facility_id").value = id;
-    document.getElementById("id_name").value = name;
-    document.getElementById("id_latitude").value = lat;
-    document.getElementById("id_longitude").value = lng;
-    document.getElementById("cancelEdit").style.display = "inline-block";
-
-    var select = document.getElementById("projects");
-    Array.from(select.options).forEach(opt => opt.selected = projectIds.includes(parseInt(opt.value)));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+// Editing / form submit / delete
+function editFacility(id,name,lat,lng,projectIds){
+    document.getElementById("facility_id").value=id;
+    document.getElementById("id_name").value=name;
+    document.getElementById("id_latitude").value=lat;
+    document.getElementById("id_longitude").value=lng;
+    document.getElementById("cancelEdit").style.display="inline-block";
+    var select=document.getElementById("projects");
+    Array.from(select.options).forEach(opt=>opt.selected=projectIds.includes(parseInt(opt.value)));
+    window.scrollTo({top:0, behavior:'smooth'});
 }
-
 document.getElementById("cancelEdit").addEventListener("click", function(){
     document.getElementById("facilityForm").reset();
-    document.getElementById("facility_id").value = "";
-    document.getElementById("cancelEdit").style.display = "none";
-    var select = document.getElementById("projects");
-    Array.from(select.options).forEach(opt => opt.selected = false);
+    document.getElementById("facility_id").value="";
+    document.getElementById("cancelEdit").style.display="none";
+    var select=document.getElementById("projects");
+    Array.from(select.options).forEach(opt=>opt.selected=false);
 });
-
 document.getElementById("facilityForm").addEventListener("submit", function(e){
     e.preventDefault();
-    var formData = new FormData(this);
-
-    fetch("{% url 'facilities_map' %}", {
-        method: "POST",
-        headers: { "X-CSRFToken": "{{ csrf_token }}" },
-        body: formData
-    })
-    .then(response => response.json())
-    .then(data => {
+    var formData=new FormData(this);
+    fetch("{% url 'facilities_map' %}",{
+        method:"POST",
+        headers:{"X-CSRFToken":"{{ csrf_token }}"},
+        body:formData
+    }).then(r=>r.json()).then(data=>{
         if(data.success){
-            facilities = data.facilities;
+            facilities=data.facilities;
+            activeDistricts=data.active_districts;
             addMarkers();
+            drawDistricts(districtsGeoJSON); // refresh shading
             document.getElementById("facilityForm").reset();
-            document.getElementById("facility_id").value = "";
-            document.getElementById("cancelEdit").style.display = "none";
-        } else {
-            alert("Error: " + JSON.stringify(data.errors));
-        }
-    })
-    .catch(err => {
-        console.error("AJAX save error:", err);
-        alert("An unexpected error occurred while saving.");
-    });
+            document.getElementById("facility_id").value="";
+            document.getElementById("cancelEdit").style.display="none";
+        } else { alert("Error:"+JSON.stringify(data.errors)); }
+    }).catch(err=>{console.error(err); alert("Unexpected error.");});
 });
-
 function deleteFacility(id){
     if(confirm("Are you sure you want to delete this facility?")){
-        fetch(`/facilities/${id}/delete/`, {
-            method: 'POST',
-            headers: {'X-CSRFToken': '{{ csrf_token }}'}
-        })
-        .then(response => response.json())
-        .then(data => {
+        fetch(`/facilities/${id}/delete/`,{
+            method:'POST',
+            headers:{'X-CSRFToken':'{{ csrf_token }}'}
+        }).then(r=>r.json()).then(data=>{
             if(data.success){
-                facilities = facilities.filter(f => f.id !== id);
+                facilities=facilities.filter(f=>f.id!==id);
                 addMarkers();
-            } else {
-                alert("Failed to delete facility.");
-            }
-        })
-        .catch(err => {
-            console.error("AJAX delete error:", err);
-            alert("An unexpected error occurred while deleting.");
-        });
+                drawDistricts(districtsGeoJSON);
+            } else { alert("Failed to delete facility."); }
+        }).catch(err=>{console.error(err); alert("Unexpected error.");});
     }
 }
 </script>
 
 <style>
-  .leaflet-popup-content button { width: 70px; margin-right: 5px; }
-
-  .custom-cluster { background: transparent !important; border: none !important; }
-
-  .cluster-tooltip {
-      font-weight: bold;
-      background-color: rgba(255,255,255,0.95);
-      border: 1px solid #0056b3;
-      border-radius: 6px;
-      padding: 6px 10px;
-      color: #0056b3;
-      white-space: nowrap;
-      font-size: 0.85rem;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
-      pointer-events: none;
-  }
-
-  .facility-tooltip {
-      font-weight: bold;
-      background-color: rgba(255,255,255,0.85);
-      border: 1px solid #007bff;
-      border-radius: 4px;
-      padding: 4px 8px;
-      color: #007bff;
-      font-size: 0.9rem;
-      transition: font-size 0.2s ease;
-  }
-
-  /* People reached popup styling */
-  .people-tooltip {
-      background: red !important;
-      color: white !important;
-      font-weight: bold;
-      border-radius: 4px;
-      padding: 4px 8px;
-      font-size: 0.85rem;
-  }
+.facility-label { background:white;color:black;padding:2px 6px;border-radius:3px;font-weight:normal;font-size:0.85rem;box-shadow:0 1px 2px rgba(0,0,0,0.2);white-space:nowrap;text-align:center; }
+.leaflet-popup-content button { width:70px; margin-right:5px; }
+.info.legend { padding:6px 8px; font:14px Arial, Helvetica, sans-serif; background: rgba(255,255,255,0.9); box-shadow:0 0 15px rgba(0,0,0,0.2); border-radius:5px; line-height:18px; color:#555; }
+.info.legend i { display:inline-block; width:18px; height:18px; margin-right:5px; }
 </style>
 {% endblock %}

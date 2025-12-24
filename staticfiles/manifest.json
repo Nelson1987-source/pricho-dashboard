@@ -1,6 +1,6 @@
 {
-  "name": "LICO Dashboard",
-  "short_name": "LICO Dashboard",
+  "name": "PriCHO Dashboard",
+  "short_name": "PriCHO Dashboard",
   "description": "Track projects, indicators, users and reports",
   "start_url": "/",
   "display": "standalone",

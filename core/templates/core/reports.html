@@ -6,58 +6,108 @@
 {% block title %}Reports - Life Concern{% endblock %}
 
 {% block content %}
-<div class="container">
-  <h2 class="mb-4 text-center text-primary fw-bold">📊 Life Concern Summary Reports</h2>
-
-  <!-- Year Selector -->
-  <div class="mb-4 d-flex justify-content-center">
-    <form method="get" class="d-flex align-items-center gap-3">
-      <label for="year" class="fw-semibold">Select Year:</label>
-      <select name="year" id="year" class="form-select" onchange="this.form.submit()">
-        {% for y in years %}
-          <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
-        {% endfor %}
-      </select>
-    </form>
+<div class="container py-4" style="background-color: #002b5c; border-radius: 0.5rem;">
+  <div class="text-center text-white">
+    <h2 class="fw-bold mb-1">📊 Summary Report Hub</h2>
+    <p class="small mb-0 fw-light">
+      Annual summary of project performance, key trends, and insights for decision making
+    </p>
   </div>
+</div>
 
-  <h4 class="text-center text-secondary mb-4">Displaying Reports for <span class="fw-bold">{{ year }}</span></h4>
+<!-- Year Selector -->
+<div class="mb-4 d-flex justify-content-center">
+  <form method="get" class="d-flex align-items-center gap-3">
+    <label for="year" class="fw-semibold mb-0">Year:</label>
+    <select name="year" id="year" class="form-select form-select-sm shadow-sm" onchange="this.form.submit()">
+      {% for y in years|slice:"0:5" %}
+        <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
 
-  <!-- Table Scrollbars and Pill-card Styling -->
-  <style>
-    .table-scroll { max-height: 380px; overflow: auto; }
-    .table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
-    .table-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,.2); border-radius: 8px; }
-    @media (max-width: 576px) { .table-scroll { max-height: 260px; } }
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div class="d-flex align-items-center gap-2">
+    <h6 class="text-secondary mb-0">
+      Reports for <span class="fw-bold">{{ year }}</span>
+    </h6>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'compare_reports' %}" class="btn btn-primary shadow-sm" style="min-width: 180px; white-space: nowrap;">
+      <i class="bi bi-bar-chart-line"></i> Compare Reports
+    </a>
+    <a href="{% url 'submission_status' %}" class="btn btn-outline-success shadow-sm" style="min-width: 180px; white-space: nowrap;">
+      <i class="bi bi-clipboard-check"></i> Submission Status
+    </a>
+    <a href="{% url 'organisational_report' %}" class="btn btn-outline-primary shadow-sm" style="min-width: 180px; white-space: nowrap;">
+      <i class="bi bi-building"></i> Organisational Report
+    </a>
+    <a href="{% url 'multi_year_report' %}" class="btn btn-outline-primary shadow-sm" style="min-width: 180px; white-space: nowrap;">
+      <i class="bi bi-bar-chart-line"></i> Multi-Year KPI Report
+    </a>
+    <a href="{% url 'beneficiary_stories' %}"
+      class="btn btn-outline-primary shadow-sm"
+      style="min-width: 180px; white-space: nowrap;">
+        <i class="bi bi-book"></i> Beneficiary Stories
+    </a>
+    <a href="{% url 'anomaly_report' %}"
+      class="btn btn-outline-primary shadow-sm"
+      style="min-width: 180px; white-space: nowrap;">
+        <i class="bi bi-exclamation-triangle"></i> Anomaly Reports
+    </a>
+  </div>
+</div>
 
-    .pill-card { border-radius: 1rem; border: 1px solid rgba(0,0,0,.05); background-color: #fff; }
-    .pill-card .table thead th { background: #e9f5ff; }
-    .pill-card .table-striped tbody tr:nth-of-type(odd) { background-color: rgba(0,0,0,.02); }
-    .pill-card .table td, .pill-card .table th { vertical-align: middle; }
+<style>
+  .table-scroll { max-height: 380px; overflow: auto; }
+  .table-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+  .table-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,.2); border-radius: 8px; }
+  @media (max-width: 576px) { .table-scroll { max-height: 260px; } }
+  .pill-card { border-radius: 1rem; border: 1px solid rgba(0,0,0,.05); background-color: #fff; }
+  .pill-card .table thead th { background: #e9f5ff; }
+  .pill-card .table-striped tbody tr:nth-of-type(odd) { background-color: rgba(0,0,0,.02); }
+  .pill-card .table td, .pill-card .table th { vertical-align: middle; }
+  .nav-pills .nav-link.active { background-color: #0d6efd !important; color: #fff !important; }
+  .nav-pills .nav-link:hover { background-color: #0b5ed7; color: #fff; }
+</style>
 
-    .nav-pills .nav-link.active { background-color: #0d6efd !important; color: #fff !important; }
-    .nav-pills .nav-link:hover { background-color: #0b5ed7; color: #fff; }
-  </style>
-
-<!-- ================= Indicator Drilldown ================= -->
+<!-- Indicator Drilldown -->
 <div class="card mb-4 p-3 shadow-sm">
   <h4 class="text-primary">🎯 Indicator Drilldown</h4>
   <form method="get" class="row mb-3">
+    <!-- Filters (Project, Unit, Indicators) -->
     <div class="col-md-6 mb-2">
-      <label for="unitSelect" class="form-label">Select Unit</label>
-      <select name="unit" id="unitSelect" class="form-select" onchange="this.form.submit()">
-        <option value="">-- Choose a Unit --</option>
-        {% for unit in units %}
-          <option value="{{ unit }}" {% if unit == selected_unit %}selected{% endif %}>{{ unit }}</option>
+      <label for="projectSelect" class="form-label">Select Project</label>
+      <select name="project" id="projectSelect" class="form-select" onchange="this.form.submit()">
+        <option value="">-- Choose a Project --</option>
+        {% for project in projects %}
+          <option value="{{ project.id }}" {% if project.id == selected_project %}selected{% endif %}>
+            {{ project.name }}
+          </option>
         {% endfor %}
       </select>
     </div>
     <div class="col-md-6 mb-2">
-      <label for="indicatorSelect" class="form-label">Select Indicator(s)</label>
-      <select name="indicators" id="indicatorSelect" class="form-select" multiple size="5" onchange="this.form.submit()">
+      <label for="unitSelect" class="form-label">Select Unit</label>
+      <select name="unit" id="unitSelect" class="form-select" {% if not selected_project %}disabled{% endif %} onchange="this.form.submit()">
+        <option value="">-- Choose a Unit --</option>
+        {% for unit_name in units %}
+          <option value="{{ unit_name }}" {% if unit_name == selected_unit %}selected{% endif %}>
+            {{ unit_name }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6 mb-2 position-relative">
+      <label for="indicatorSelect" class="form-label">
+        Select Indicator(s)
+        {% if selected_indicators %}<span class="badge bg-secondary ms-2">{{ selected_indicators|length }} selected</span>{% endif %}
+      </label>
+      <select name="indicators" id="indicatorSelect" class="form-select" multiple size="5" {% if not selected_project %}disabled{% endif %}>
         {% for indicator in indicators %}
           {% if not selected_unit or indicator.unit == selected_unit %}
-            <option value="{{ indicator.id }}" {% if selected_indicators and indicator.id|stringformat:"s" in selected_indicators %}selected{% endif %}>
+            <option value="{{ indicator.id }}" {% if indicator.id in selected_indicators %}selected{% endif %}>
               {{ indicator.name }}
             </option>
           {% endif %}
@@ -65,578 +115,326 @@
       </select>
       <small class="text-muted">Hold Ctrl (Windows) or Cmd (Mac) to select multiple indicators</small>
     </div>
+    <div class="col-12 text-end mt-3">
+      <button type="submit" class="btn btn-primary px-4">
+        <i class="bi bi-filter-circle"></i> Apply
+      </button>
+    </div>
   </form>
 
-  <!-- Chart removed; only table remains -->
-  {# <canvas id="indicatorChart" height="80"></canvas> #}
-
-  {% if selected_unit and selected_indicators_data %}
+  {% if selected_indicators_data %}
     <div class="table-responsive table-scroll mt-3">
       <table class="table table-sm table-hover table-striped align-middle">
-        <thead class="table-light">
-          <tr><th>Indicator</th><th class="text-end">Value</th></tr>
-        </thead>
+        <thead class="table-light"><tr><th>Indicator</th><th class="text-end">Value</th></tr></thead>
         <tbody>
           {% for ind in selected_indicators_data %}
-            <tr>
-              <td>{{ ind.name }}</td>
-              <td class="text-end">{{ ind.value }}</td>
-            </tr>
+            <tr><td>{{ ind.name }}</td><td class="text-end">{{ ind.value }}</td></tr>
           {% endfor %}
-          <tr class="table-secondary fw-bold">
-            <td>Overall Total</td>
-            <td class="text-end">{{ overall_total }}</td>
-          </tr>
+          <tr class="table-secondary fw-bold"><td>Overall Total</td><td class="text-end">{{ overall_total }}</td></tr>
         </tbody>
       </table>
     </div>
   {% endif %}
 </div>
 
+<!-- ================= Dashboard Tabs ================= -->
+<ul class="nav nav-pills justify-content-center mb-4 flex-wrap gap-2" id="reportTabs" role="tablist">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active rounded-pill px-4 py-2 shadow-sm" id="monthly-tab" data-bs-toggle="pill" data-bs-target="#monthly" type="button" role="tab">📅 Monthly</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="quarterly-tab" data-bs-toggle="pill" data-bs-target="#quarterly" type="button" role="tab">📊 Quarterly</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="project-tab" data-bs-toggle="pill" data-bs-target="#project" type="button" role="tab">🥧 Project Totals</button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="trends-tab" data-bs-toggle="pill" data-bs-target="#trends" type="button" role="tab">📌 Project Trends</button>
+  </li>
+</ul>
 
-  <!-- ================= Dashboard Tabs ================= -->
-  <ul class="nav nav-pills justify-content-center mb-4 flex-wrap gap-2" id="reportTabs" role="tablist">
-    <li class="nav-item" role="presentation">
-      <button class="nav-link active rounded-pill px-4 py-2 shadow-sm" id="ytd-tab" data-bs-toggle="pill" data-bs-target="#ytd" type="button" role="tab">📊 Year-to-Date</button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="monthly-tab" data-bs-toggle="pill" data-bs-target="#monthly" type="button" role="tab">📅 Monthly</button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="quarterly-tab" data-bs-toggle="pill" data-bs-target="#quarterly" type="button" role="tab">📊 Quarterly</button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="project-tab" data-bs-toggle="pill" data-bs-target="#project" type="button" role="tab">🥧 Project Totals</button>
-    </li>
-    <li class="nav-item" role="presentation">
-      <button class="nav-link rounded-pill px-4 py-2 shadow-sm" id="trends-tab" data-bs-toggle="pill" data-bs-target="#trends" type="button" role="tab">📌 Project Trends</button>
-    </li>
-  </ul>
-
-  <div class="tab-content" id="reportTabsContent">
-
-<!-- ================= Year-to-Date ================= -->
-<div class="tab-pane fade show active" id="ytd" role="tabpanel">
-  <div class="card p-3 shadow-sm pill-card">
-    <div class="d-flex justify-content-between align-items-center">
-      <h4>📊 Year-to-Date Totals</h4>
-      <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('ytdChart')">⬇️ Download</button>
-    </div>
-    <canvas id="ytdChart" height="600"></canvas>
-
-    <div class="table-responsive table-scroll mt-3">
-      <table class="table table-sm table-hover table-striped align-middle">
-        <thead class="table-light"><tr><th>Indicator</th><th class="text-end">YTD</th></tr></thead>
-        <tbody>
-          {% if ytd_indicator_totals %}
-            {% for row in ytd_indicator_totals %}
-              <tr><td>{{ row.name }}</td><td class="text-end">{{ row.value|default:"0" }}</td></tr>
-            {% endfor %}
-            <tr class="fw-bold table-secondary"><td>Total</td><td class="text-end">{{ ytd_total|default:"0" }}</td></tr>
-          {% else %}
-            <tr><td colspan="2" class="text-center text-muted">No YTD data</td></tr>
-          {% endif %}
-        </tbody>
-      </table>
-    </div>
-
-    {% if ytd_indicator_totals %}
-      <hr class="my-3">
+<div class="tab-content" id="reportTabsContent">
+  <!-- ================= Monthly ================= -->
+  <div class="tab-pane fade show active" id="monthly" role="tabpanel">
+    <div class="card p-3 shadow-sm pill-card">
       <div class="d-flex justify-content-between align-items-center">
-        <h6 class="mb-0 text-primary">Per-Indicator YTD Breakdown</h6>
-        <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('ytdIndicatorChart')">⬇️ Download</button>
+        <h4>📅 Monthly Totals</h4>
+        <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('monthlyChart')">⬇️ Download</button>
       </div>
-      <canvas id="ytdIndicatorChart" height="500" class="mt-2"></canvas>
-      <div class="table-responsive table-scroll mt-3">
-        <table class="table table-sm table-hover table-striped align-middle">
-          <thead class="table-light"><tr><th>Indicator</th><th class="text-end">YTD</th></tr></thead>
-          <tbody>
-            {% for row in ytd_indicator_totals %}
-              <tr><td>{{ row.name }}</td><td class="text-end">{{ row.value }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% endif %}
-  </div>
-</div>
-
-
-<script>
-function renderYTDChart(){
-  // Build chart data without the overall total
-  const ytdLabels = [{% for row in ytd_totals %}{% if not forloop.last %}"{{ row.indicator__name|escapejs }}",{% endif %}{% endfor %}];
-  const ytdData = [{% for row in ytd_totals %}{% if not forloop.last %}{{ row.total|default:0|floatformat:"-2" }},{% endif %}{% endfor %}];
-
-  // Main YTD chart
-  const ctx = document.getElementById("ytdChart").getContext("2d");
-  new Chart(ctx, {
-    type: "bar",
-    data: {
-      labels: ytdLabels,
-      datasets: [{
-        label: "YTD",
-        data: ytdData,
-        backgroundColor: ytdLabels.map(() => "rgba(75,192,192,0.7)"),
-        barPercentage: 0.4,
-        categoryPercentage: 0.6
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: { stepSize: 800 },
-          max: Math.max(...ytdData) + 800
-        },
-        x: { grid: { display: false } }
-      },
-      animation: { duration: 1000 }
-    }
-  });
-
-  // Per-Indicator YTD Breakdown chart (exclude overall total)
-  const ctx2 = document.getElementById("ytdIndicatorChart").getContext("2d");
-  const breakdownLabels = [{% for row in ytd_indicator_totals %}"{{ row.name|escapejs }}",{% endfor %}];
-  const breakdownData = [{% for row in ytd_indicator_totals %}{{ row.value|default:0 }},{% endfor %}];
-
-  new Chart(ctx2, {
-    type: "bar",
-    data: {
-      labels: breakdownLabels,
-      datasets: [{
-        label: "YTD",
-        data: breakdownData,
-        backgroundColor: breakdownLabels.map(() => "rgba(54,162,235,0.7)"),
-        barPercentage: 0.4,
-        categoryPercentage: 0.6
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: { legend: { display: false }, tooltip: { mode: 'index', intersect: false } },
-      scales: { 
-        y: { beginAtZero: true, ticks: { stepSize: 800 } },
-        x: { grid: { display: false } }
-      },
-      animation: { duration: 1000 }
-    }
-  });
-}
-
-// Initial render + re-render on tab click for animation
-document.addEventListener("DOMContentLoaded", renderYTDChart);
-document.querySelector('button#ytd-tab').addEventListener('shown.bs.tab', renderYTDChart);
-</script>
-
-
-    <!-- ================= Monthly ================= -->
-    <div class="tab-pane fade" id="monthly" role="tabpanel">
-      <div class="card p-3 shadow-sm pill-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <h4>📅 Monthly Totals</h4>
-          <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('monthlyChart')">⬇️ Download</button>
-        </div>
-        <canvas id="monthlyChart" height="80"></canvas>
-        <div class="table-responsive table-scroll mt-3">
-          <table class="table table-sm table-hover table-striped align-middle">
-            <thead class="table-light">
-              <tr>
-                <th>Indicator (Unit)</th>
-                {% for m in monthly_labels %}<th class="text-end">{{ m }}</th>{% endfor %}
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in monthly_data %}
-                <tr>
-                  <td class="fw-medium">{{ row.indicator }}{% if row.unit %} ({{ row.unit }}){% endif %}</td>
-                  {% for v in row.values %}<td class="text-end">{{ v|default:"-" }}</td>{% endfor %}
-                </tr>
-              {% empty %}
-                <tr><td colspan="{{ monthly_labels|length|add:1 }}" class="text-center text-muted">No monthly data</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- ================= Quarterly ================= -->
-    <div class="tab-pane fade" id="quarterly" role="tabpanel">
-      <div class="card p-3 shadow-sm pill-card">
-        <div class="d-flex justify-content-between align-items-center">
-          <h4>📊 Quarterly Totals</h4>
-          <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('quarterlyChart')">⬇️ Download</button>
-        </div>
-        <canvas id="quarterlyChart" height="80"></canvas>
-        <div class="table-responsive table-scroll mt-3">
-          <table class="table table-sm table-hover table-striped align-middle">
-            <thead class="table-light">
-              <tr>
-                <th>Indicator (Unit)</th>
-                {% for q in quarterly_labels %}<th class="text-end">{{ q }}</th>{% endfor %}
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in quarterly_data %}
-                <tr>
-                  <td class="fw-medium">{{ row.indicator }}{% if row.unit %} ({{ row.unit }}){% endif %}</td>
-                  {% for v in row.values %}<td class="text-end">{{ v|default:"-" }}</td>{% endfor %}
-                </tr>
-              {% empty %}
-                <tr><td colspan="{{ quarterly_labels|length|add:1 }}" class="text-center text-muted">No quarterly data</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    
-<!-- ================= Project Totals ================= -->
-<div class="tab-pane fade" id="project" role="tabpanel">
-  <div class="card p-3 shadow-sm pill-card">
-    <div class="d-flex justify-content-between align-items-center">
-      <h4>🥧 Project Totals</h4>
-      <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('projectChart')">⬇️ Download</button>
-    </div>
-
-    <!-- Enlarged Pie Chart Container -->
-    <div class="d-flex justify-content-center my-3">
-      <canvas id="projectChart" width="600" height="600"></canvas>
-    </div>
-
-    {% if project_totals_summary %}
-      <!-- Totals Table -->
+      <canvas id="monthlyChart" style="width:100%; height:300px;"></canvas>
       <div class="table-responsive table-scroll mt-3">
         <table class="table table-sm table-hover table-striped align-middle">
           <thead class="table-light">
-            <tr><th>Project</th><th class="text-end">Total</th></tr>
+            <tr>
+              <th>Indicator (Unit)</th>
+              {% for m in monthly_labels %}<th class="text-end">{{ m }}</th>{% endfor %}
+            </tr>
           </thead>
           <tbody>
-            {% for row in project_totals_summary %}
+            {% for row in monthly_data %}
               <tr>
-                <td class="fw-medium">{{ row.indicator__project__name }}</td>
-                <td class="text-end">{{ row.total|default:0 }}</td>
+                <td class="fw-medium">{{ row.indicator }}{% if row.unit %} ({{ row.unit }}){% endif %}</td>
+                {% for v in row.values %}<td class="text-end">{{ v|default:"-" }}</td>{% endfor %}
               </tr>
+            {% empty %}
+              <tr><td colspan="{{ monthly_labels|length|add:1 }}" class="text-center text-muted">No monthly data</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    {% else %}
-      <div class="alert alert-light mt-2 mb-0">No project totals available for the selected year/unit.</div>
-    {% endif %}
-
-    {% if project_totals_chart %}
-      <hr class="my-3">
-      <h5 class="mb-3">📋 Per-Indicator Breakdown by Project</h5>
-      {% for proj_name, items in project_totals_chart.items %}
-        <div class="mb-4">
-          <div class="d-flex justify-content-between align-items-center">
-            <h6 class="text-primary mb-0">{{ proj_name }}</h6>
-            <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('projectIndicatorsChart{{ forloop.counter }}')">⬇️ Download</button>
-          </div>
-          <canvas id="projectIndicatorsChart{{ forloop.counter }}" height="180" class="mt-2"></canvas>
-          <div class="table-responsive table-scroll mt-3">
-            <table class="table table-sm table-hover table-striped align-middle">
-              <thead class="table-light">
-                <tr><th>Indicator</th><th class="text-end">Total</th></tr>
-              </thead>
-              <tbody>
-                {% for row in items %}
-                  <tr><td>{{ row.indicator }}</td><td class="text-end">{{ row.value }}</td></tr>
-                {% empty %}
-                  <tr><td colspan="2" class="text-center text-muted">No data</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      {% endfor %}
-    {% endif %}
+    </div>
   </div>
-</div>
 
-
-    <!-- ================= Project Trends ================= -->
-    <div class="tab-pane fade" id="trends" role="tabpanel">
-      <div class="card p-3 shadow-sm pill-card">
-        <h4>📌 Project Trends</h4>
-        {% if project_trends %}
-          {% for project, series_list in project_trends.items %}
-            <div class="mb-4">
-              <div class="d-flex justify-content-between align-items-center">
-                <h6 class="text-primary">{{ project }}</h6>
-                <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('trendChart{{ forloop.counter }}')">⬇️ Download</button>
-              </div>
-              <canvas id="trendChart{{ forloop.counter }}" height="70"></canvas>
-              <div class="table-responsive table-scroll mt-3">
-                <table class="table table-sm table-hover table-striped align-middle">
-                  <thead class="table-light">
-                    <tr>
-                      <th>Indicator</th>
-                      {% with first=series_list.0 %}
-                        {% if first %}
-                          {% for m in first.months %}<th class="text-end">{{ m }}</th>{% endfor %}
-                        {% endif %}
-                      {% endwith %}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for s in series_list %}
-                      <tr>
-                        <td class="fw-medium">{{ s.indicator }}</td>
-                        {% for v in s.values %}<td class="text-end">{{ v|default:"-" }}</td>{% endfor %}
-                      </tr>
-                    {% empty %}
-                      <tr><td colspan="2" class="text-center text-muted">No data</td></tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          {% endfor %}
-        {% else %}
-          <p class="text-muted">No trend data available yet.</p>
-        {% endif %}
+  <!-- ================= Quarterly ================= -->
+  <div class="tab-pane fade" id="quarterly" role="tabpanel">
+    <div class="card p-3 shadow-sm pill-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <h4>📊 Quarterly Totals</h4>
+        <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('quarterlyChart')">⬇️ Download</button>
+      </div>
+      <canvas id="quarterlyChart" height="100"></canvas>
+      <div class="table-responsive table-scroll mt-3">
+        <table class="table table-sm table-hover table-striped align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Indicator (Unit)</th>
+              {% for q in quarterly_labels %}<th class="text-end">{{ q }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in quarterly_data %}
+              <tr>
+                <td class="fw-medium">{{ row.indicator }}{% if row.unit %} ({{ row.unit }}){% endif %}</td>
+                {% for v in row.values %}<td class="text-end">{{ v|default:"-" }}</td>{% endfor %}
+              </tr>
+            {% empty %}
+              <tr><td colspan="{{ quarterly_labels|length|add:1 }}" class="text-center text-muted">No quarterly data</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
+  </div>
 
+
+
+  <!-- ================= Project Totals ================= -->
+  <div class="tab-pane fade" id="project" role="tabpanel">
+    <div class="card p-3 shadow-sm pill-card">
+      <div class="d-flex justify-content-between align-items-center">
+        <h4>🥧 Project Totals</h4>
+        <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('projectChart')">⬇️ Download</button>
+      </div>
+
+      <!-- Bigger Pie Chart -->
+      <div class="d-flex justify-content-center my-3" style="width:100%; max-width:600px; margin:auto;">
+        <canvas id="projectChart" style="width:100%; height:400px;"></canvas>
+      </div>
+
+      {% if project_totals_summary %}
+        <div class="table-responsive table-scroll mt-3">
+          <table class="table table-sm table-hover table-striped align-middle">
+            <thead class="table-light">
+              <tr><th>Project</th><th class="text-end">Total</th></tr>
+            </thead>
+            <tbody>
+              {% for row in project_totals_summary %}
+                <tr>
+                  <td class="fw-medium">{{ row.indicator__project__name }}</td>
+                  <td class="text-end">{{ row.total|floatformat:"0" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="alert alert-light mt-2 mb-0">No project totals available for the selected year/unit.</div>
+      {% endif %}
+    </div>
+  </div>
+
+
+
+  <!-- ================= Project Trends ================= -->
+  <div class="tab-pane fade" id="trends" role="tabpanel">
+    <div class="card p-3 shadow-sm pill-card">
+      <h4>📌 Project Trends</h4>
+      {% if project_trends %}
+        {% for project, series_list in project_trends.items %}
+          <div class="mb-4">
+            <div class="d-flex justify-content-between align-items-center">
+              <h6 class="text-primary">{{ project }}</h6>
+              <button class="btn btn-sm btn-outline-secondary" onclick="downloadChart('trendChart{{ forloop.counter }}')">⬇️ Download</button>
+            </div>
+            <canvas id="trendChart{{ forloop.counter }}" height="95"></canvas>
+            <div class="table-responsive table-scroll mt-3">
+              <table class="table table-sm table-hover table-striped align-middle">
+                <thead class="table-light">
+                  <tr><th>Indicator</th>
+                  {% with first=series_list.0 %}
+                    {% if first %}{% for m in first.months %}<th class="text-end">{{ m }}</th>{% endfor %}{% endif %}
+                  {% endwith %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for s in series_list %}
+                    <tr><td class="fw-medium">{{ s.indicator }}</td>{% for v in s.values %}<td class="text-end">{{ v|default:"-" }}</td>{% endfor %}</tr>
+                  {% empty %}
+                    <tr><td colspan="2" class="text-center text-muted">No data</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted">No trend data available yet.</p>
+      {% endif %}
+    </div>
   </div>
 </div>
+
 
 <!-- ================= Scripts ================= -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<!-- Add the DataLabels plugin -->
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
 
 <script>
-function downloadChart(chartId){
+/* ---- Chart Download ---- */
+function downloadChart(chartId) {
   const canvas = document.getElementById(chartId);
-  if(!canvas) return;
+  if (!canvas) return;
   const link = document.createElement("a");
   link.href = canvas.toDataURL("image/jpeg", 1.0);
   link.download = chartId + ".jpeg";
   link.click();
 }
 
+/* ---- Color Palette Generator ---- */
+function generateColors(count){
+  const palette = [
+    "rgba(54,162,235,0.7)","rgba(255,99,132,0.7)","rgba(255,205,86,0.7)",
+    "rgba(75,192,192,0.7)","rgba(153,102,255,0.7)","rgba(201,203,207,0.7)",
+    "rgba(255,159,64,0.7)","rgba(100,181,246,0.7)"
+  ];
+  return Array.from({length: count}, (_, i) => palette[i % palette.length]);
+}
 
-
-
-/* ---- YTD Charts ---- */
-(function(){
-  const el = document.getElementById("ytdChart");
-  if(!el) return;
-
-  const labels = [{% for row in ytd_totals %}{% if not forloop.last %}"{{ row.indicator__name|escapejs }}",{% endif %}{% endfor %}];
-  const data = [{% for row in ytd_totals %}{% if not forloop.last %}{{ row.total|default:0|floatformat:"-2" }},{% endif %}{% endfor %}];
-
-  // Generate dynamic colors
-  const colors = labels.map((_, i) => {
-    const palette = [
-      "rgba(54,162,235,0.7)","rgba(255,99,132,0.7)","rgba(255,205,86,0.7)",
-      "rgba(75,192,192,0.7)","rgba(153,102,255,0.7)","rgba(201,203,207,0.7)",
-      "rgba(255,159,64,0.7)","rgba(100,181,246,0.7)"
-    ];
-    return palette[i % palette.length];
-  });
-
-  new Chart(el.getContext("2d"), {
-    type: "bar",
-    data: { labels, datasets: [{ label: "YTD", data: data, backgroundColor: colors }] },
+/* ---- Generic Line Chart ---- */
+function createLineChart(chartId, labels, datasets){
+  const ctx = document.getElementById(chartId)?.getContext("2d");
+  if(!ctx || !labels.length || !datasets.length) return;
+  new Chart(ctx, {
+    type: "line",
+    data: { labels, datasets },
     options: {
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        tooltip: { mode: 'index', intersect: false },
-        datalabels: { anchor: 'end', align: 'end', color: '#000', font: { weight: 'bold' } }
+      responsive:true,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{ position:'bottom' },
+        tooltip:{ callbacks:{ label: ctx => ctx.dataset.label + ': ' + Math.round(ctx.raw) } },
+        datalabels:{ display:false }
       },
-      scales: {
-        y: { beginAtZero: true, suggestedMax: Math.max(...data) * 1.1, ticks: { stepSize: Math.max(...data)/5 || 1 } },
-        x: { grid: { display: false } }
-      },
-      animation: { duration: 1000 }
-    },
-    plugins: [ChartDataLabels]
+      scales:{ y:{ beginAtZero:true, ticks:{ callback:v=>Math.round(v) } } },
+      elements: { line: { tension: 0.4 } }
+    }
   });
-})();
+}
 
-/* ---- Per-Indicator YTD ---- */
-{% if ytd_indicator_totals %}
-(function(){
-  const el = document.getElementById("ytdIndicatorChart");
-  if(!el) return;
+/* ---- Generic Bar / Pie Chart ---- */
+function createBarChart(chartId, labels, data, labelName="Total", type="bar", showPercent=false){
+  const ctx = document.getElementById(chartId)?.getContext("2d");
+  if(!ctx || !labels.length || !data.some(v=>v>0)) return;
 
-  const labels = [{% for row in ytd_indicator_totals %}"{{ row.name|escapejs }}",{% endfor %}];
-  const data = [{% for row in ytd_indicator_totals %}{{ row.value|default:0|floatformat:"-2" }},{% endfor %}];
-
-  // Dynamic colors per bar
-  const colors = labels.map((_, i) => {
-    const palette = [
-      "rgba(54,162,235,0.7)","rgba(255,99,132,0.7)","rgba(255,205,86,0.7)",
-      "rgba(75,192,192,0.7)","rgba(153,102,255,0.7)","rgba(201,203,207,0.7)",
-      "rgba(255,159,64,0.7)","rgba(100,181,246,0.7)"
-    ];
-    return palette[i % palette.length];
-  });
-
-  new Chart(el.getContext("2d"), {
-    type: "bar",
-    data: { labels, datasets: [{ label: "YTD by Indicator", data: data, backgroundColor: colors }] },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        tooltip: { mode: 'index', intersect: false },
-        datalabels: { anchor: 'end', align: 'end', color: '#000', font: { weight: 'bold' } }
-      },
-      scales: {
-        y: { beginAtZero: true, suggestedMax: Math.max(...data) * 1.1, ticks: { stepSize: Math.max(...data)/5 || 1 } },
-        x: { grid: { display: false } }
-      },
-      animation: { duration: 1000 }
-    },
-    plugins: [ChartDataLabels]
-  });
-})();
-{% endif %}
-
-
-
-/* ---- Monthly & Quarterly Charts ---- */
-(function(){
-  const ctx = document.getElementById("monthlyChart").getContext("2d");
-  const labels = [{% for m in monthly_labels %}"{{ m }}",{% endfor %}];
-  const datasets = [{% for row in monthly_data %}{label:"{{ row.indicator|escapejs }}",data:[{% for v in row.values %}{{ v|default:0|floatformat:"-2" }},{% endfor %}],fill:false,borderWidth:2},{% endfor %}];
-  new Chart(ctx,{type:"line",data:{labels,datasets},options:{responsive:true,interaction:{mode:'index',intersect:false}}});
-})();
-(function(){
-  const ctx = document.getElementById("quarterlyChart").getContext("2d");
-  const labels = [{% for q in quarterly_labels %}"{{ q }}",{% endfor %}];
-  const datasets = [{% for row in quarterly_data %}{label:"{{ row.indicator|escapejs }}",data:[{% for v in row.values %}{{ v|default:0|floatformat:"-2" }},{% endfor %}],fill:false,borderWidth:2},{% endfor %}];
-  new Chart(ctx,{type:"line",data:{labels,datasets},options:{responsive:true,interaction:{mode:'index',intersect:false}}});
-})();
-
-
-/* ---- Project Totals Pie Chart ---- */
-(function(){
-  const canvas = document.getElementById("projectChart");
-  if(!canvas) return;
-
-  const labels = [{% for lbl in project_totals_labels %}"{{ lbl|escapejs }}",{% endfor %}];
-  const data = [{% for val in project_totals_data %}{{ val|default:0 }},{% endfor %}];
-
-  if(labels.length && data.some(v => v > 0)) {
-    new Chart(canvas.getContext("2d"), {
-      type: "pie",
-      data: {
-        labels,
-        datasets: [{
-          data: data,
-          backgroundColor: [
-            "rgba(54,162,235,0.7)",
-            "rgba(255,99,132,0.7)",
-            "rgba(255,205,86,0.7)",
-            "rgba(75,192,192,0.7)",
-            "rgba(153,102,255,0.7)",
-            "rgba(201,203,207,0.7)",
-            "rgba(255,159,64,0.7)",
-            "rgba(100,181,246,0.7)"
-          ]
-        }]
-      },
-      options: {
-        responsive: false,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { position: 'bottom', align: 'center', labels: { boxWidth: 15, padding: 10, usePointStyle: true, pointStyle: 'circle' } },
-          datalabels: {
-            color: '#000',
-            font: { weight: 'bold' },
-            formatter: (value, ctx) => {
-              let sum = ctx.chart._metasets[0].total;
-              let percentage = ((value / sum) * 100).toFixed(1) + "%";
-              return value + " (" + percentage + ")";
-            }
-          }
-        }
-      },
-      plugins: [ChartDataLabels]
-    });
-  } else {
-    canvas.style.display="none";
+  let formatter = v => Math.round(v);
+  if(type === "pie" && showPercent){
+    const total = data.reduce((a,b)=>a+b,0);
+    formatter = v => total ? (v / total * 100).toFixed(1) + '%' : '0%';
   }
-})();
 
-/* ---- Per-Project Indicator Charts ---- */
-{% if project_totals_chart %}
-{% for proj_name, items in project_totals_chart.items %}
-(function(){
-  const el = document.getElementById("projectIndicatorsChart{{ forloop.counter }}");
-  if(!el) return;
-
-  const labels = [{% for row in items %}"{{ row.indicator|escapejs }}",{% endfor %}];
-  const data = [{% for row in items %}{{ row.value|default:0 }},{% endfor %}];
-
-  const colors = labels.map((_, i) => {
-    const palette = [
-      "rgba(54,162,235,0.7)", "rgba(255,99,132,0.7)", "rgba(255,205,86,0.7)",
-      "rgba(75,192,192,0.7)", "rgba(153,102,255,0.7)", "rgba(201,203,207,0.7)",
-      "rgba(255,159,64,0.7)", "rgba(100,181,246,0.7)"
-    ];
-    return palette[i % palette.length];
-  });
-
-  new Chart(el.getContext("2d"), {
-    type: "bar",
-    data: {
-      labels,
-      datasets: [{
-        label: "{{ proj_name|escapejs }}",
-        data: data,
-        backgroundColor: colors,
-        barPercentage: 0.5,
-        categoryPercentage: 0.7
-      }]
-    },
-    options: {
-      responsive: true,
-      plugins: {
-        legend: { display: false },
-        datalabels: {
-          anchor: 'end',
-          align: 'end',
-          color: '#000',
-          font: { weight: 'bold' },
-          formatter: (value) => value
+  new Chart(ctx, {
+    type:type,
+    data:{ labels, datasets:[{ label: labelName, data, backgroundColor: generateColors(labels.length) }] },
+    options:{
+      responsive:true,
+      layout:{ padding:{ left:20, right:20, top:20, bottom:20 } }, // prevent cut-off
+      plugins:{
+        legend:{ position:type==="pie"?"right":"top", labels:{ padding: 20 } },
+        tooltip:{ mode:'index', intersect:false, callbacks:{ label: ctx => formatter(ctx.raw) } },
+        datalabels:{
+          color:'#000',
+          font:{ weight:'bold', size:12 },
+          formatter,
+          anchor:'end',
+          align:'start',  // outside the slice
+          offset:10
         }
       },
-      scales: { y: { beginAtZero: true } }
+      scales:type==='bar'?{ y:{ beginAtZero:true }, x:{ grid:{ display:false } } }:{}
     },
-    plugins: [ChartDataLabels]
+    plugins:[ChartDataLabels]
   });
-})();
-{% endfor %}
-{% endif %}
+}
 
+/* ---- Aggregate Series by Unit ---- */
+function aggregateSeriesByUnit(seriesList){
+  const units = {};
+  seriesList.forEach(s=>{
+    const unit = s.unit || 'Other';
+    if(!units[unit]) units[unit] = Array(s.values.length).fill(0);
+    s.values.forEach((v,i)=>{ units[unit][i] += parseFloat(v||0); });
+  });
+  return Object.entries(units).map(([unit, values])=>({ label: unit, data: values, fill:false, borderWidth:2 }));
+}
 
+/* ---- Render All Charts ---- */
+function renderAllCharts(){
 
+  /* ==================== Monthly Chart (per unit) ==================== */
+  const monthlyLabels = [{% for m in monthly_labels %}"{{ m }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+  const monthlySeries = [{% for row in monthly_data %}{ unit:"{{ row.unit|default:'Other'|escapejs }}", values:[{% for v in row.values %}{{ v|floatformat:"0" }}{% if not forloop.last %},{% endif %}{% endfor %}] }{% if not forloop.last %},{% endif %}{% endfor %}];
+  createLineChart("monthlyChart", monthlyLabels, aggregateSeriesByUnit(monthlySeries));
 
+  /* ==================== Quarterly Chart (per unit) ==================== */
+  const quarterlyLabels = [{% for q in quarterly_labels %}"{{ q }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+  const quarterlySeries = [{% for row in quarterly_data %}{ unit:"{{ row.unit|default:'Other'|escapejs }}", values:[{% for v in row.values %}{{ v|floatformat:"0" }}{% if not forloop.last %},{% endif %}{% endfor %}] }{% if not forloop.last %},{% endif %}{% endfor %}];
+  createLineChart("quarterlyChart", quarterlyLabels, aggregateSeriesByUnit(quarterlySeries));
 
+  /* ==================== Project Totals Pie Chart (Percent Outside Slices) ==================== */
+  const projLabels = [{% for label in project_totals_labels %}"{{ label|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+  const projValues = [{% for val in project_totals_data %}{{ val|floatformat:"0" }}{% if not forloop.last %},{% endif %}{% endfor %}];
+  createBarChart("projectChart", projLabels, projValues, "Project Totals", "pie", true);
 
-/* ---- Project Trends Charts ---- */
-{% if project_trends %}
-{% for project, series_list in project_trends.items %}
-(function(){
-  const el = document.getElementById("trendChart{{ forloop.counter }}");
-  if(!el) return;
-  const labels = [{% with first=series_list.0 %}{% if first %}{% for m in first.months %}"{{ m }}",{% endfor %}{% endif %}{% endwith %}];
-  const datasets = [{% for s in series_list %}{label:"{{ s.indicator|escapejs }}",data:[{% for v in s.values %}{{ v|default:0|floatformat:"-2" }},{% endfor %}],fill:false,borderWidth:2,tension:0.3},{% endfor %}];
-  new Chart(el.getContext("2d"),{type:"line",data:{labels,datasets},options:{responsive:true,interaction:{mode:'index',intersect:false}}});
-})();
-{% endfor %}
-{% endif %}
+  /* ==================== Per-Project Charts (Aggregated by Unit) ==================== */
+  {% if project_totals_chart %}
+    {% for proj_name, items in project_totals_chart.items %}
+      const seriesList{{ forloop.counter }} = [{% for row in items %}{ unit:"{{ row.unit|default:'Other'|escapejs }}", values:[{{ row.value|floatformat:"0" }}] }{% if not forloop.last %},{% endif %}{% endfor %}];
+      const aggregated{{ forloop.counter }} = aggregateSeriesByUnit(seriesList{{ forloop.counter }});
+      createBarChart(
+        "projectIndicatorsChart{{ forloop.counter }}",
+        aggregated{{ forloop.counter }}.map(s=>s.label),
+        aggregated{{ forloop.counter }}.map(s=>s.data.reduce((a,b)=>a+b,0)),
+        "{{ proj_name }}"
+      );
+    {% endfor %}
+  {% endif %}
+
+  /* ==================== Project Trends Charts (per unit) ==================== */
+  {% if project_trends %}
+    {% for project, series_list in project_trends.items %}
+      const trendLabels{{ forloop.counter }} = [{% with first=series_list.0 %}{% if first %}{% for m in first.months %}"{{ m }}"{% if not forloop.last %},{% endif %}{% endfor %}{% endif %}{% endwith %}];
+      const trendSeries{{ forloop.counter }} = [{% for s in series_list %}{ unit:"{{ s.unit|default:'Other'|escapejs }}", values:[{% for v in s.values %}{{ v|floatformat:"0" }}{% if not forloop.last %},{% endif %}{% endfor %}] }{% if not forloop.last %},{% endif %}{% endfor %}];
+      createLineChart("trendChart{{ forloop.counter }}", trendLabels{{ forloop.counter }}, aggregateSeriesByUnit(trendSeries{{ forloop.counter }}));
+    {% endfor %}
+  {% endif %}
+}
+
+/* ---- Initial Render + Re-render on Tab Click ---- */
+document.addEventListener("DOMContentLoaded", renderAllCharts);
+document.querySelectorAll('button[data-bs-toggle="pill"]').forEach(btn=>{
+  btn.addEventListener('shown.bs.tab', renderAllCharts);
+});
 </script>
+
+
 {% endblock %}

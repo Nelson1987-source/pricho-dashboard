@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Monthly Data Collection Tool</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 30px;
+            @bottom-center {
+                content: "LICO Data Management System - {{ current_year }} | Page " counter(page) " of " counter(pages);
+                font-size: 8pt;
+            }
+        }
+        body {
+            font-family: 'QuickBooks', Arial, sans-serif;
+            font-size: 9pt;
+            margin: 0;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        header img {
+            max-width: 140px;
+            max-height: 55px;
+            display: block;
+            margin: 0 auto 6px auto;
+        }
+        .form-version {
+            font-size: 8pt;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 6px;
+        }
+        h1 {
+            font-size: 11pt;
+            margin: 2px 0 2px 0;
+        }
+        h2 {
+            font-size: 10pt;
+            margin: 2px 0 4px 0;
+        }
+        .project-description {
+            font-size: 7.5pt;
+            font-style: italic;
+            text-align: center;
+            margin: 2px 0 6px 0;
+            color: #333;
+        }
+        .metadata {
+            margin-bottom: 14px;
+            width: 100%;
+        }
+        .metadata td {
+            padding: 3px;
+            border: none;
+            width: 450px;
+        }
+        .value-field {
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .comments-guide {
+            margin-bottom: 6px;
+            font-size: 7.5pt;
+            font-style: italic;
+            text-align: justify;
+            color: #333;
+        }
+        table.indicators {
+            width: 100%;
+            border-collapse: collapse;
+            page-break-inside: auto;
+            font-size: 8.5pt;
+        }
+        table.indicators th, table.indicators td {
+            border: 1px solid #000;
+            padding: 3px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        table.indicators th {
+            background-color: #DDDDDD;
+            font-weight: bold;
+        }
+        table.indicators tr:nth-child(even) {
+            background-color: #F9F9F9;
+        }
+        table.indicators tr:nth-child(odd) {
+            background-color: #FFFFFF;
+        }
+        th.sno { width: 6%; }
+        th.value { width: 12%; }
+        td.comments-cell { text-align: left; padding-left: 5px; width: 35%; }
+        .sign-section { margin-top: 55px; width: 100%; }
+        .sign-section td { padding: 4px; }
+    </style>
+</head>
+<body>
+
+<header>
+    {% if logo_url %}
+        <img src="{{ logo_url }}" alt="Logo">
+    {% endif %}
+    <div class="form-version">LICO M&E Master Form V1.0</div>
+    <h1>Project: {{ project.name }}</h1>
+    {% if project_description %}
+    <p class="project-description">{{ project_description }}</p>
+    {% endif %}
+    <h2>Monthly Data Collection Tool - {{ current_year }}</h2>
+</header>
+
+<!-- Metadata -->
+<table class="metadata">
+    <tr>
+        <td><strong>Date:</strong></td>
+        <td>__________________________________________________________</td>
+    </tr>
+    <tr>
+        <td><strong>Data Collector Name:</strong></td>
+        <td>__________________________________________________________</td>
+    </tr>
+    <tr>
+        <td><strong>Location:</strong></td>
+        <td>__________________________________________________________</td>
+    </tr>
+</table>
+
+<!-- Value Field -->
+<div class="value-field">
+    Month: ______________________________________
+</div>
+
+<!-- Guide for Comments -->
+<div class="comments-guide">
+    <strong>Comments:</strong> Use this column to provide clarifications, observations, or references to any related forms.  
+    This form should be submitted alongside any other relevant forms if it is not the original source.
+</div>
+
+<!-- Indicator Table -->
+<table class="indicators">
+    <thead>
+        <tr>
+            <th class="sno">S/N</th>
+            <th>Indicator</th>
+            <th>Unit</th>
+            <th class="value">Value</th>
+            <th>Comments</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for chunk in indicator_chunks %}
+            {% for ind in chunk %}
+            <tr>
+                <td>{{ forloop.parentloop.counter0|add:forloop.counter }}</td>
+                <td style="text-align:left">{{ ind.name }}</td>
+                <td>{{ ind.unit }}</td>
+                <td></td>
+                <td class="comments-cell"></td>
+            </tr>
+            {% endfor %}
+        {% endfor %}
+    </tbody>
+</table>
+
+<!-- Signing Section -->
+<div class="sign-section">
+    <p style="font-style:italic; text-align:center; margin-top:25px; font-size:8pt;">
+        Verification of this data collection form must be conducted by the M&E staff, Programs Manager, or any senior management staff before posting into the system.
+    </p>
+    <table class="metadata" style="margin-top:20px;">
+        <tr>
+            <td><strong>Checked by (Name & Signature):</strong></td>
+            <td>__________________________________________________________</td>
+        </tr>
+        <tr>
+            <td><strong>Date:</strong></td>
+            <td>__________________________________________________________</td>
+        </tr>
+    </table>
+</div>
+
+</body>
+</html>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "LICO-dashboard-cache-v1";
+const CACHE_NAME = "PriCHO-dashboard-cache-v2";
 const urlsToCache = [
   "/",
   "/static/styles.css",

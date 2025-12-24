@@ -3,14 +3,26 @@
 {% load widget_tweaks %}
 
 {% block content %}
+<!-- Header Banner -->
+<div class="container-fluid" style="background-color:#0d3b66; color: #ffffff; padding: 20px 0;">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-10 text-center">
+      <h2 class="fw-bold" style="font-size: 2rem; color:#ffffff;">📊 Monthly Performance Report</h2>
+      <p class="fst-italic" style="font-size: 0.95rem; color:#ffffff;">
+        This dashboard presents each project's monthly performance trends — visualize progress, compare indicators, and download results for analysis.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Main Page Content -->
 <div class="container-fluid py-4" style="background-color:#f5f6fa;">
-  <h3 class="mb-4 text-primary">Monthly Performance Report</h3>
 
   <!-- Filters -->
-  <form id="filterForm" class="card p-3 shadow-sm bg-white rounded mb-4" method="get">
-    <div class="d-flex flex-wrap gap-3 align-items-end">
+  <form id="filterForm" class="card p-3 shadow-sm bg-white rounded mb-4 border-0" method="get">
+    <div class="d-flex flex-wrap gap-3 align-items-end justify-content-center">
       <div>
-        <label class="form-label">Year</label>
+        <label class="form-label fw-semibold">Year</label>
         <select class="form-select" name="year" id="year">
           {% for y in years %}
           <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
@@ -19,7 +31,7 @@
       </div>
 
       <div>
-        <label class="form-label">Unit</label>
+        <label class="form-label fw-semibold">Unit</label>
         <select class="form-select" name="unit" id="unit">
           <option value="">All Units</option>
           {% for u in units %}
@@ -29,7 +41,7 @@
       </div>
 
       <div>
-        <label class="form-label">Indicator</label>
+        <label class="form-label fw-semibold">Indicator</label>
         <select class="form-select" name="indicator" id="indicator">
           <option value="">All Indicators</option>
           {% for ind in indicators %}
@@ -39,7 +51,7 @@
       </div>
 
       <div>
-        <label class="form-label">From Month</label>
+        <label class="form-label fw-semibold">From Month</label>
         <select class="form-select" name="month_from" id="month_from">
           {% for num, name in month_choices %}
           <option value="{{ num }}" {% if num == month_from %}selected{% endif %}>{{ name }}</option>
@@ -48,7 +60,7 @@
       </div>
 
       <div>
-        <label class="form-label">To Month</label>
+        <label class="form-label fw-semibold">To Month</label>
         <select class="form-select" name="month_to" id="month_to">
           {% for num, name in month_choices %}
           <option value="{{ num }}" {% if num == month_to %}selected{% endif %}>{{ name }}</option>
@@ -57,39 +69,110 @@
       </div>
 
       <div>
-        <button type="submit" class="btn btn-primary">Apply Filters</button>
+        <button type="submit" class="btn btn-primary shadow-sm px-4">
+          <i class="fas fa-filter me-1"></i> Apply Filters
+        </button>
       </div>
     </div>
   </form>
 
   {% if monthly_trends|length == 0 %}
-  <div class="alert alert-info">No data available for the selected filters.</div>
+  <div class="alert alert-info text-center shadow-sm">No data available for the selected filters.</div>
   {% else %}
+
   <!-- Project Tabs -->
-  <ul class="nav nav-tabs mb-3" id="projectTabs" role="tablist">
+  <ul class="nav nav-tabs mb-3 justify-content-center" id="projectTabs" role="tablist">
     {% for proj in monthly_trends %}
-    <li class="nav-item">
-      <button class="nav-link {% if forloop.first %}active{% endif %}" 
-              data-bs-toggle="tab" data-bs-target="#proj{{ proj.project_id }}">
+    <li class="nav-item mx-1">
+      <button class="nav-link project-tab {% if forloop.first %}active{% endif %}"
+              data-bs-toggle="tab"
+              data-bs-target="#proj{{ proj.project_id }}"
+              data-color-index="{{ forloop.counter0 }}">
         {{ proj.project_name }}
       </button>
     </li>
     {% endfor %}
   </ul>
+<style>
+/* -----------------------------
+   Tab Color Styles
+----------------------------- */
+.nav-tabs .nav-link {
+    color: white !important;
+    font-weight: 600;
+    border-radius: 25px;
+    padding: 8px 18px;
+    border: none;
+    margin: 3px;
+    transition: all 0.3s ease;
+}
+
+.nav-tabs .nav-link.active {
+    transform: scale(1.05);
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.2);
+}
+
+/* -----------------------------
+   Project Tab Dynamic Colors
+----------------------------- */
+.project-tab[data-color-index="0"] {
+    background: linear-gradient(45deg, #007bff, #00c6ff);
+}
+.project-tab[data-color-index="1"] {
+    background: linear-gradient(45deg, #6f42c1, #b47cff);
+}
+.project-tab[data-color-index="2"] {
+    background: linear-gradient(45deg, #28a745, #8fd19e);
+}
+.project-tab[data-color-index="3"] {
+    background: linear-gradient(45deg, #fd7e14, #ffb347);
+}
+.project-tab[data-color-index="4"] {
+    background: linear-gradient(45deg, #dc3545, #ff7b7b);
+}
+.project-tab[data-color-index="5"] {
+    background: linear-gradient(45deg, #20c997, #5ee7b8);
+}
+.project-tab[data-color-index="6"] {
+    background: linear-gradient(45deg, #6610f2, #a770ef);
+}
+.project-tab[data-color-index="7"] {
+    background: linear-gradient(45deg, #17a2b8, #63e6e2);
+}
+.project-tab[data-color-index="8"] {
+    background: linear-gradient(45deg, #ffc107, #ffe066);
+}
+
+/* -----------------------------
+   Hover Effect
+----------------------------- */
+.project-tab:hover {
+    filter: brightness(1.1);
+    transform: translateY(-2px);
+}
+</style>
 
   <!-- Project Charts -->
   <div class="tab-content">
     {% for proj in monthly_trends %}
     <div class="tab-pane fade {% if forloop.first %}show active{% endif %}" 
          id="proj{{ proj.project_id }}" role="tabpanel">
-      <div class="card shadow-sm mb-4 p-3 bg-white rounded chart-wrapper" style="opacity:0; transform: translateY(20px); transition: all 0.6s ease;">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <h5 class="card-title mb-0">Project: {{ proj.project_name }}</h5>
-          <button class="btn btn-outline-primary btn-sm" 
+
+      <!-- Chart Card -->
+      <div class="card shadow-lg mb-4 p-3 rounded border-0 chart-wrapper"
+           style="background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%);
+                  opacity:0; transform: translateY(20px); transition: all 0.6s ease;">
+
+        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom pb-2">
+          <h5 class="card-title text-primary fw-bold mb-0">
+            <i class="fas fa-project-diagram me-2 text-secondary"></i> {{ proj.project_name }}
+          </h5>
+          <button class="btn btn-outline-primary btn-sm"
                   onclick="downloadChart('chartProj{{ proj.project_id }}', '{{ proj.project_name }}_{{ selected_year }}.png')">
-            Download Chart
+            <i class="fas fa-download me-1"></i> Download Chart
           </button>
         </div>
+
         <div class="chart-container" style="min-height:450px;">
           <canvas id="chartProj{{ proj.project_id }}"></canvas>
         </div>
@@ -98,11 +181,9 @@
     {% endfor %}
   </div>
   {% endif %}
+
 </div>
 
-<!-- Chart.js -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
 
 <script>
 document.addEventListener('DOMContentLoaded', function() {
@@ -112,34 +193,66 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const monthFrom = parseInt('{{ month_from|default:1 }}');
     const monthTo = parseInt('{{ month_to|default:12 }}');
-
-    // Slice visible months based on selected range
     const visibleMonthLabels = monthLabels.slice(monthFrom - 1, monthTo);
 
-    function getGradientColor(value, min, max) {
-        if (min === max) {
-            const ratio = 0.5;
-            const r = Math.round(220 - (220 - 40) * ratio);
-            const g = Math.round(53 + (200 - 53) * ratio);
-            const b = Math.round(69 - 69 * ratio);
-            return `rgb(${r},${g},${b})`;
-        }
+    function blueShades(value, min, max) {
+        if (min === max) return 'rgba(13, 110, 253, 0.85)';
         const ratio = (value - min) / (max - min);
-        const r = Math.round(220 - (220 - 40) * ratio);
-        const g = Math.round(53 + (200 - 53) * ratio);
-        const b = Math.round(69 - 69 * ratio);
-        return `rgb(${r},${g},${b})`;
+        const blue = Math.round(120 + ratio * 100);
+        return `rgba(13, 110, ${blue}, 0.85)`;
     }
 
+    // Bottom legend plugin
+    const bottomLegendPlugin = {
+        id: 'bottomLegend',
+        afterDraw(chart, args, opts) {
+            const { ctx } = chart;
+            const text = opts.text;
+            if (!text) return;
+
+            ctx.save();
+
+            const maxWidth = chart.width - 80;
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = "";
+
+            for (let w of words) {
+                const testLine = currentLine + w + " ";
+                if (ctx.measureText(testLine).width > maxWidth) {
+                    lines.push(currentLine.trim());
+                    currentLine = w + " ";
+                } else {
+                    currentLine = testLine;
+                }
+            }
+            if (currentLine.length > 0) lines.push(currentLine.trim());
+
+            ctx.textAlign = 'center';
+
+            const baseX = chart.chartArea.left + chart.chartArea.width / 2;
+            const offset = 65;  // push indicators further down below Month labels
+            const lineHeight = 20;
+
+            lines.forEach((line, i) => {
+                const y = chart.chartArea.bottom + offset + (i * lineHeight);
+                ctx.fillText(line, baseX, y);
+            });
+
+            ctx.restore();
+        }
+    };
+
     function renderChart(proj) {
-        if(charts[proj.project_id]) return;
+        if (charts[proj.project_id]) return;
 
         const values = proj.values.slice(monthFrom - 1, monthTo);
         const maxVal = Math.max(...values);
         const minVal = Math.min(...values);
-        const bgColors = values.map(v => getGradientColor(v, minVal, maxVal));
+        const bgColors = values.map(v => blueShades(v, minVal, maxVal));
 
         const ctx = document.getElementById('chartProj' + proj.project_id).getContext('2d');
+
         charts[proj.project_id] = new Chart(ctx, {
             type: 'bar',
             data: {
@@ -148,38 +261,50 @@ document.addEventListener('DOMContentLoaded', function() {
                     label: proj.project_name,
                     data: values,
                     backgroundColor: bgColors,
-                    borderColor: bgColors,
-                    borderWidth: 1,
-                    maxBarThickness: 60   // ✅ Prevent oversized bars
+                    borderColor: '#0d6efd',
+                    borderWidth: 1.2,
+                    maxBarThickness: 55
                 }]
             },
             options: {
                 responsive: true,
-                maintainAspectRatio: false, // ✅ Keep chart flexible
-                animation: { duration: 1000, easing: 'easeOutBack' },
+                maintainAspectRatio: false,
+                layout: { padding: { bottom: 100 } }, // space for indicators
+
                 plugins: {
                     legend: { display: false },
+
+                    // TITLE showing filtered units in RED
                     title: {
                         display: true,
-                        text: `Monthly Performance (${proj.indicator_summary})`,
-                        font: { size: 16, weight: 'bold' }
+                        text: "Units: " + (proj.filtered_units || []).join(', '),
+                        font: { size: 14, weight: 'bold' },
+                        color: 'red',  // << added color
+                        padding: { top: 10, bottom: 20 }
                     },
+
+                    bottomLegend: { text: "Indicators: " + proj.indicator_summary },
+
                     datalabels: {
-                        anchor:'end', align:'top', color:'#000', font:{weight:'bold'}
+                        anchor: 'end',
+                        align: 'top',
+                        color: '#333',
+                        font: { weight: 'bold', size: 11 }
                     }
                 },
+
                 scales: {
-                    y: { beginAtZero:true, title:{display:true,text:'Value'} },
-                    x: { title:{display:true,text:'Month'} }
+                    y: { beginAtZero: true, title: { display: true, text: 'Value' } },
+                    x: { title: { display: true, text: 'Month' } }
                 }
             },
-            plugins: [ChartDataLabels]
+            plugins: [ChartDataLabels, bottomLegendPlugin]
         });
     }
 
     function animateChartWrapper(tabContent) {
         const wrapper = tabContent.querySelector('.chart-wrapper');
-        if(wrapper) {
+        if (wrapper) {
             wrapper.style.opacity = 0;
             wrapper.style.transform = 'translateY(20px)';
             setTimeout(() => {
@@ -189,29 +314,27 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    if(monthlyTrends.length > 0){
+    if (monthlyTrends.length > 0) {
         renderChart(monthlyTrends[0]);
         animateChartWrapper(document.querySelector('.tab-pane.show.active'));
     }
 
-    const tabButtons = document.querySelectorAll('#projectTabs button');
-    tabButtons.forEach((btn, idx) => {
-        btn.addEventListener('shown.bs.tab', function(){
+    document.querySelectorAll('#projectTabs button').forEach((btn, idx) => {
+        btn.addEventListener('shown.bs.tab', function() {
             renderChart(monthlyTrends[idx]);
-            const tabContent = document.querySelector(btn.dataset.bsTarget);
-            animateChartWrapper(tabContent);
+            animateChartWrapper(document.querySelector(btn.dataset.bsTarget));
         });
     });
 
     window.downloadChart = function(chartId, filename) {
         const chart = Chart.getChart(chartId);
-        if(chart){
+        if (chart) {
             const link = document.createElement('a');
             link.href = chart.toBase64Image();
             link.download = filename;
             link.click();
         }
-    }
+    };
 
     const form = document.getElementById('filterForm');
     form.querySelectorAll('select').forEach(sel => {
@@ -219,4 +342,5 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 });
 </script>
+
 {% endblock %}

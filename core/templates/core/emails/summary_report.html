@@ -1,0 +1,142 @@
+{% load custom_filters %} <!-- Needed for get_item filter -->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ label }} - Performance Summary</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            margin: 0;
+            padding: 0;
+            background-color: #f7f7f7;
+        }
+        .container {
+            width: 90%;
+            max-width: 950px;
+            margin: 20px auto;
+            background: #fff;
+            padding: 25px 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 { color: #1f4e79; }
+        h1 { font-size: 24px; margin-bottom: 15px; }
+        h2 { font-size: 20px; margin-top: 25px; margin-bottom: 10px; }
+        h3 { font-size: 16px; margin-top: 15px; margin-bottom: 5px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
+        table th, table td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+        table th { background-color: #1f4e79; color: white; }
+        table tr:nth-child(even) { background-color: #f2f2f2; }
+        .chart-container { width: 100%; margin: 20px 0; }
+        img { border-radius: 8px; max-width: 100%; }
+        .footer { font-size: 12px; color: #888; text-align: center; margin-top: 35px; }
+        .summary-cards { display: flex; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; }
+        .summary-card {
+            flex: 1 1 48%;
+            background: #eaf2f8;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .summary-card h3 { margin: 0; font-size: 18px; color: #1f4e79; }
+        .summary-card p { font-size: 24px; margin: 5px 0 0 0; font-weight: bold; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Monthly Management Report - {{ label }}</h1>
+
+    <p>Dear Sir/Madam,</p>
+    <p>This report summarizes LICO's monthly performance for <strong>{{ label }}</strong> during 
+       <strong>{{ report_month }} {{ report_year }}</strong>. It highlights key trends, 
+       aggregated project outputs by unit, overall KPI performance, and people reached.</p>
+
+    <!-- Summary Cards -->
+    <div class="summary-cards">
+        <div class="summary-card">
+            <h3>Total Projects</h3>
+            <p>{{ total_projects|default:"0" }}</p>
+        </div>
+        <div class="summary-card">
+            <h3>Total KPI Entries</h3>
+            <p>{{ total_kpis|default:"0" }}</p>
+        </div>
+    </div>
+
+    <!-- Aggregated Project Table -->
+    <h2>Project Performance by Unit</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Project Name</th>
+                {% for unit in unit_names %}
+                    <th>{{ unit }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for project in all_projects %}
+                <tr>
+                    <td>{{ project.name }}</td>
+                    {% for unit in unit_names %}
+                        <td style="text-align:center;">
+                            {{ project.units|get_item:unit|default:"0" }}
+                        </td>
+                    {% endfor %}
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="{{ unit_names|length|add:1 }}">No project data available for this month</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Insights & Observations -->
+    <h2>Insights & Observations</h2>
+    <p>
+        {% if insights %}
+            {{ insights }}
+        {% else %}
+            During {{ report_month }}, overall performance indicates the following trends:
+            Top projects: {% for p in top_projects %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% endfor %}. 
+            Units with most activity: {{ unit_names|join:", " }}. 
+            Management may want to review areas with lower performance to identify potential improvements.
+        {% endif %}
+    </p>
+
+    <!-- Charts Section -->
+    <h2>Performance Charts</h2>
+    {% if kpi_trend_url %}
+        <div class="chart-container">
+            <h4>KPI Trend</h4>
+            <img src="{{ kpi_trend_url }}" alt="KPI Trend Chart">
+        </div>
+    {% endif %}
+    {% if top_projects_url %}
+        <div class="chart-container">
+            <h4>Top 5 Projects</h4>
+            <img src="{{ top_projects_url }}" alt="Top Projects Chart">
+        </div>
+    {% endif %}
+    {% if people_reached_url %}
+        <div class="chart-container">
+            <h4>People Reached per Project</h4>
+            <img src="{{ people_reached_url }}" alt="People Reached Chart">
+        </div>
+    {% endif %}
+
+    <p>Best regards,</p>
+    <p><strong>Life Concern M&E Team</strong></p>
+
+    <div class="footer">
+        This is an automated system report. Please do not reply to this email.
+    </div>
+</div>
+</body>
+</html>

@@ -1,15 +1,187 @@
 {% extends "core/base.html" %}
+{% load widget_tweaks %}
 
-{% block title %}Edit Project - {{ project.name }}{% endblock %}
+{% block title %}{% if project %}Edit Project - {{ project.name }}{% else %}Add New Project{% endif %}{% endblock %}
 
 {% block content %}
-<div class="card">
-  <h2>Edit Project</h2>
+<div class="card shadow-sm p-3 mt-3">
+  <h3 class="mb-3 text-primary">
+    {% if project %}
+      Edit Project: {{ project.name }}
+    {% else %}
+      Add New Project
+    {% endif %}
+  </h3>
+  
   <form method="post">
     {% csrf_token %}
-    {{ form.as_p }}
-    <button class="btn btn-primary" type="submit">💾 Save</button>
-    <a href="{% url 'projects' %}" class="btn btn-secondary">Cancel</a>
+
+    <!-- Project Details Section -->
+    <div class="mb-3 p-2 border rounded-3 bg-light">
+      <h5 class="mb-2 text-secondary">Project Details</h5>
+
+      <!-- Project Name -->
+      <div class="mb-2">
+        <label for="id_name" class="form-label fw-bold">Project Name</label>
+        <input type="text" name="name" id="id_name" class="form-control form-control-sm" 
+               value="{{ form.name.value|default_if_none:'' }}" required>
+        {% if form.name.errors %}
+          <div class="text-danger small mt-1">{{ form.name.errors }}</div>
+        {% endif %}
+      </div>
+
+      <!-- Description -->
+      <div class="mb-2">
+        <label for="id_description" class="form-label fw-bold">Description</label>
+        <textarea name="description" id="id_description" class="form-control form-control-sm" rows="2">{{ form.description.value|default_if_none:'' }}</textarea>
+        {% if form.description.errors %}
+          <div class="text-danger small mt-1">{{ form.description.errors }}</div>
+        {% endif %}
+      </div>
+
+      <div class="row">
+        <!-- Start Date -->
+        <div class="col-md-6 mb-2">
+          <label for="id_start_date" class="form-label fw-bold">Start Date</label>
+          <input type="date" name="start_date" id="id_start_date" class="form-control form-control-sm" 
+                 value="{{ form.start_date.value|default_if_none:'' }}">
+          {% if form.start_date.errors %}
+            <div class="text-danger small mt-1">{{ form.start_date.errors }}</div>
+          {% endif %}
+        </div>
+
+        <!-- End Date -->
+        <div class="col-md-6 mb-2">
+          <label for="id_end_date" class="form-label fw-bold">End Date</label>
+          <input type="date" name="end_date" id="id_end_date" class="form-control form-control-sm" 
+                 value="{{ form.end_date.value|default_if_none:'' }}">
+          {% if form.end_date.errors %}
+            <div class="text-danger small mt-1">{{ form.end_date.errors }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Project Coordinator -->
+      <div class="mb-2">
+        <label for="id_coordinator" class="form-label fw-bold">Project Coordinator</label>
+        <select name="coordinator" id="id_coordinator" class="form-select form-select-sm">
+          <option value="">-- Select Coordinator --</option>
+          {% for user in all_users %}
+            <option value="{{ user.id }}" {% if user.id|stringformat:"s" in selected_coordinator %}selected{% endif %}>
+              {{ user.get_full_name|default:user.username }}{% if not user.is_active %} (Inactive){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+        {% if form.coordinator.errors %}
+          <div class="text-danger small mt-1">{{ form.coordinator.errors }}</div>
+        {% endif %}
+      </div>
+
+      <!-- Main Donor -->
+      <div class="mb-2">
+        <label for="id_main_donor" class="form-label fw-bold">Main Donor</label>
+        <select name="main_donor" id="id_main_donor" class="form-select form-select-sm">
+          <option value="">-- Select Main Donor --</option>
+          {% for donor in all_donors|dictsort:"name" %}
+            <option value="{{ donor.id }}" {% if donor.id|stringformat:"s" in selected_main_donor %}selected{% endif %}>
+              {{ donor.name }}
+            </option>
+          {% endfor %}
+        </select>
+        {% if form.main_donor.errors %}
+          <div class="text-danger small mt-1">{{ form.main_donor.errors }}</div>
+        {% endif %}
+      </div>
+
+      <!-- Additional Donors Grid -->
+      <div class="mb-2">
+        <label class="form-label fw-bold">Additional Donors</label>
+        <div class="grid-container">
+          {% for donor in all_donors|dictsort:"name" %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="donors" value="{{ donor.id }}" id="donor{{ donor.id }}"
+                {% if donor.id|stringformat:"s" in selected_donors %}checked{% endif %}>
+              <label class="form-check-label" for="donor{{ donor.id }}">{{ donor.name }}</label>
+            </div>
+          {% endfor %}
+        </div>
+        {% if form.donors.errors %}
+          <div class="text-danger small mt-1">{{ form.donors.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Facilities & Districts Section -->
+    <div class="mb-3 p-2 border rounded-3 bg-light">
+      <h5 class="mb-2 text-secondary">Facilities & Districts</h5>
+
+      <!-- Facilities -->
+      <div class="mb-2">
+        <label class="form-label fw-bold">Facilities</label>
+        <div class="grid-container">
+          {% for facility in all_facilities %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="facilities" value="{{ facility.id }}" id="facility{{ facility.id }}"
+                {% if facility.id|stringformat:"s" in selected_facility_ids %}checked{% endif %}>
+              <label class="form-check-label" for="facility{{ facility.id }}">{{ facility.name }}</label>
+            </div>
+          {% endfor %}
+        </div>
+        {% if form.facilities.errors %}
+          <div class="text-danger small mt-1">{{ form.facilities.errors }}</div>
+        {% endif %}
+      </div>
+
+      <!-- Districts -->
+      <div class="mb-2">
+        <label class="form-label fw-bold">Districts</label>
+        <div class="grid-container">
+          {% for district in all_districts %}
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="districts" value="{{ district.id }}" id="district{{ district.id }}"
+                {% if district.id|stringformat:"s" in selected_district_ids %}checked{% endif %}>
+              <label class="form-check-label" for="district{{ district.id }}">{{ district.name }}</label>
+            </div>
+          {% endfor %}
+        </div>
+        {% if form.districts.errors %}
+          <div class="text-danger small mt-1">{{ form.districts.errors }}</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Active Checkbox -->
+    <div class="form-check mb-2">
+      <input type="checkbox" name="is_active" id="id_is_active" class="form-check-input"
+             {% if form.is_active.value or (project and project.is_active) %}checked{% endif %}>
+      <label for="id_is_active" class="form-check-label fw-bold">Active Project</label>
+    </div>
+
+    <!-- Submit Buttons -->
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-lg">{% if project %}💾 Save Changes{% else %}➕ Add Project{% endif %}</button>
+      <a href="{% url 'projects' %}" class="btn btn-secondary btn-lg">Cancel</a>
+    </div>
   </form>
 </div>
+
+<style>
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 0.875rem;
+  }
+  h3 { font-weight: 600; }
+  .card { border-radius: 10px; }
+  .form-label { font-weight: 500; font-size: 0.85rem; }
+  .form-check-label { font-size: 0.825rem; }
+  .form-check-input { margin-top: 0.2rem; }
+  .form-control-sm, .form-select-sm { font-size: 0.85rem; }
+
+  /* Grid for checkboxes (5–6 per row) */
+  .grid-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 0.25rem 0.5rem;
+  }
+</style>
 {% endblock %}

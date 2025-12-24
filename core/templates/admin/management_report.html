@@ -1,0 +1,247 @@
+{% extends "admin/change_list.html" %}
+{% load static %}
+{% load custom_tags %}
+{% load custom_filters %}
+{% block content %}
+<div class="management-report-wrapper" style="max-width:900px; margin:30px auto;">
+
+    <h1 style="margin-bottom:20px; font-size:1.8rem; color:#333;">{{ title }}</h1>
+
+    {% if messages %}
+        <div>
+            {% for message in messages %}
+                <div style="padding:10px 15px; margin-bottom:10px; border-radius:5px; 
+                            color:white; 
+                            {% if message.tags == 'success' %} background:#28a745; 
+                            {% elif message.tags == 'error' %} background:#dc3545; 
+                            {% elif message.tags == 'warning' %} background:#ffc107; color:#212529; 
+                            {% else %} background:#17a2b8; {% endif %}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- ========== REPORT FORM ========== -->
+    <div style="background:#f9f9f9; padding:25px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.1); margin-bottom:30px;">
+        <form method="post" action="">
+            {% csrf_token %}
+
+            <div style="display:flex; flex-wrap:wrap; gap:20px;">
+                <!-- Month -->
+                <div style="flex:1; min-width:120px;">
+                    <label style="font-weight:600;">Month</label>
+                    {{ form.month }}
+                </div>
+
+                <!-- Year -->
+                <div style="flex:1; min-width:120px;">
+                    <label style="font-weight:600;">Year</label>
+                    {{ form.year }}
+                </div>
+
+                <!-- Recipients -->
+                <div style="flex:1 1 100%;">
+                    <label style="font-weight:600;">{{ form.recipients.label }}</label>
+                    {{ form.recipients }}
+                    {% if form.recipients.help_text %}
+                        <small style="color:#6c757d;">{{ form.recipients.help_text }}</small>
+                    {% endif %}
+                </div>
+
+                <!-- Extra Emails -->
+                <div style="flex:1 1 100%;">
+                    <label style="font-weight:600;">{{ form.extra_emails.label }}</label>
+                    {{ form.extra_emails }}
+                    {% if form.extra_emails.help_text %}
+                        <small style="color:#6c757d;">{{ form.extra_emails.help_text }}</small>
+                    {% endif %}
+                </div>
+
+                <!-- Subject -->
+                <div style="flex:1 1 100%;">
+                    <label style="font-weight:600;">{{ form.subject.label }}</label>
+                    {{ form.subject }}
+                </div>
+
+                <!-- Message -->
+                <div style="flex:1 1 100%;">
+                    <label style="font-weight:600;">{{ form.message.label }}</label>
+                    {{ form.message }}
+                    {% if form.message.help_text %}
+                        <small style="color:#6c757d;">{{ form.message.help_text }}</small>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button type="submit" name="preview" value="1" class="default" 
+                        style="padding:10px 20px; border:none; border-radius:5px; 
+                               background:#17a2b8; color:white; cursor:pointer; font-weight:600;">
+                    Preview Report
+                </button>
+                <button type="submit" name="send" value="1" class="default" 
+                        style="padding:10px 20px; border:none; border-radius:5px; 
+                               background:#007bff; color:white; cursor:pointer; font-weight:600;">
+                    Send Report
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ========== REPORT PREVIEW ========== -->
+    {% if report_preview %}
+    <div style="background:#fff; padding:20px; border-radius:8px; margin-bottom:30px; box-shadow:0 1px 5px rgba(0,0,0,0.1);">
+        <h2 style="font-size:1.5rem; margin-bottom:15px;">Report Preview</h2>
+        <textarea readonly style="width:100%; height:250px; padding:10px; border-radius:5px; 
+                                 border:1px solid #ced4da; background:#f8f9fa; font-family:monospace; 
+                                 white-space:pre-wrap;">{{ report_preview }}</textarea>
+    </div>
+    {% endif %}
+
+    <!-- ========== TABLE ========== -->
+    {% if table_data %}
+    <div style="background:#fff; padding:20px; border-radius:8px; box-shadow:0 1px 5px rgba(0,0,0,0.1); margin-bottom:30px;">
+        <h2 style="font-size:1.5rem; margin-bottom:15px;">Project KPI Summary</h2>
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr>
+                    <th style="border:1px solid #ddd; padding:8px; background:#1f4e79; color:#fff;">Project Name</th>
+                    {% for unit in unit_names %}
+                        <th style="border:1px solid #ddd; padding:8px; background:#1f4e79; color:#fff;">{{ unit }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for project in table_data %}
+                    <tr>
+                        <td style="border:1px solid #ddd; padding:8px;">{{ project.project_name }}</td>
+                        {% for unit in unit_names %}
+                            <td style="border:1px solid #ddd; padding:8px; text-align:center;">
+                                {{ project.units|get_item:unit|default:0 }}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- ========== CHARTS ========== -->
+    {% if chart_data_json %}
+    <div style="background:#fff; padding:20px; border-radius:8px; box-shadow:0 1px 5px rgba(0,0,0,0.1);">
+        <h2 style="font-size:1.5rem; margin-bottom:15px;">Charts</h2>
+        <div style="margin-bottom:30px;">
+            <canvas id="kpiTrendChart"></canvas>
+        </div>
+        <div style="margin-bottom:30px;">
+            <canvas id="projectDistributionChart"></canvas>
+        </div>
+        <div>
+            <canvas id="peopleReachedChart"></canvas>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- JS for multi-select & charts -->
+<script>
+    // Set height for multi-selects
+    document.querySelectorAll('select[multiple]').forEach(el => el.style.height = '150px');
+</script>
+
+{% if chart_data_json %}
+<!-- Include Chart.js library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Parse chart data from Django
+    const chartData = JSON.parse('{{ chart_data_json|escapejs }}');
+
+    // ---------- KPI Trend Line ----------
+    if (chartData?.kpi_trend?.labels?.length && chartData.kpi_trend.values?.length) {
+        const ctxKPI = document.getElementById('kpiTrendChart').getContext('2d');
+        new Chart(ctxKPI, {
+            type: 'line',
+            data: {
+                labels: chartData.kpi_trend.labels,
+                datasets: [{
+                    label: 'KPI Entries',
+                    data: chartData.kpi_trend.values,
+                    borderColor: '#1f4e79',
+                    backgroundColor: '#1f4e79',
+                    fill: false,
+                    tension: 0.3,
+                    pointRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: true, position: 'top' },
+                    title: { display: true, text: 'Monthly KPI Trend' }
+                },
+                scales: {
+                    y: { beginAtZero: true, precision: 0 },
+                    x: { title: { display: true, text: 'Month' } }
+                }
+            }
+        });
+    }
+
+    // ---------- Top Projects Bar ----------
+    if (chartData?.top_projects?.labels?.length && chartData.top_projects.values?.length) {
+        const ctxProjects = document.getElementById('projectDistributionChart').getContext('2d');
+        new Chart(ctxProjects, {
+            type: 'bar',
+            data: {
+                labels: chartData.top_projects.labels,
+                datasets: [{
+                    label: 'KPI Entries',
+                    data: chartData.top_projects.values,
+                    backgroundColor: '#1f4e79'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'Top Projects KPI Distribution' }
+                },
+                scales: {
+                    y: { beginAtZero: true, precision: 0 },
+                    x: { title: { display: true, text: 'Projects' } }
+                }
+            }
+        });
+    }
+
+    // ---------- People Reached Bar ----------
+    if (chartData?.people_reached?.labels?.length && chartData.people_reached.values?.length) {
+        const ctxPeople = document.getElementById('peopleReachedChart').getContext('2d');
+        new Chart(ctxPeople, {
+            type: 'bar',
+            data: {
+                labels: chartData.people_reached.labels,
+                datasets: [{
+                    label: 'People Reached',
+                    data: chartData.people_reached.values,
+                    backgroundColor: '#28a745'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    title: { display: true, text: 'People Reached per Project' }
+                },
+                scales: {
+                    y: { beginAtZero: true, precision: 0 },
+                    x: { title: { display: true, text: 'Projects' } }
+                }
+            }
+        });
+    }
+</script>
+{% endif %}
+
+{% endblock %}

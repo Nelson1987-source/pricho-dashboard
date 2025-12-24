@@ -1,0 +1,979 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% load widget_tweaks %}
+{% load custom_tags %}
+
+{% block content %}
+<div class="container my-4">
+
+    <!-- Report Header -->
+    <div class="report-header d-flex justify-content-between align-items-center flex-wrap mb-4">
+        <div>
+            <h1>Organisational Report</h1>
+            <p id="period-label">Loading period...</p>
+            <small>Generated: <span id="generated-time">-</span></small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{% url 'reports' %}" class="btn btn-outline-secondary shadow-sm btn-back">
+                <i class="bi bi-arrow-left"></i> Back to Reports
+            </a>
+        </div>
+    </div>
+
+    <!-- Period Filters -->
+    <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
+        <label>Year:</label>
+        <select id="filter-year" class="form-select form-select-sm" style="width:auto;"></select>
+
+        <label>Quarter:</label>
+        <select id="filter-quarter" class="form-select form-select-sm" style="width:auto;">
+            <option value="">--All--</option>
+            <option value="1">Q1</option>
+            <option value="2">Q2</option>
+            <option value="3">Q3</option>
+            <option value="4">Q4</option>
+        </select>
+
+        <label>Month From:</label>
+        <input type="month" id="filter-from" class="form-control form-control-sm" style="width:auto;">
+
+        <label>Month To:</label>
+        <input type="month" id="filter-to" class="form-control form-control-sm" style="width:auto;">
+
+        <button class="btn btn-primary btn-sm" id="btn-refresh">Refresh</button>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="mb-4">
+        <h2 class="section-title">Summary</h2>
+        <div class="row text-center" id="summary-cards-tab1">
+            <div class="col-12 text-center">Loading summary...</div>
+        </div>
+    </div>
+
+    <style>
+        /* General Summary Card */
+        .summary-card {
+            border-radius: 0.5rem;
+            padding: 0.5rem 0.75rem;
+            margin: 0.25rem;
+            font-size: 0.85rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: transform 0.2s;
+            color: white;
+        }
+        .summary-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+        }
+        .summary-card h5 { margin: 0; font-weight: bold; font-size: 1rem; color:white; }
+        .summary-card p { margin: 0; font-size: 0.8rem; color:white; }
+
+        .proj-status-card {
+            background: linear-gradient(135deg, #198754, #28a745);
+            border-radius: 0.6rem;
+            padding: 0.75rem;
+            transition: box-shadow .15s ease;
+            min-height: 130px;
+            color: white;
+        }
+        .proj-status-card:hover { box-shadow: 0 6px 18px rgba(0,0,0,0.06); transform: translateY(-3px); }
+
+        .status-badge { display:inline-block; padding: .25rem .5rem; border-radius: .35rem; font-weight:700; font-size:.8rem; color:#fff; }
+        .status-ontrack { background:#28a745; }   /* green */
+        .status-risky   { background:#ffc107; color:#212529; } /* yellow */
+        .status-offtrack{ background:#dc3545; }   /* red */
+        .timeline-pill { font-size: .75rem; padding: .2rem .45rem; border-radius: .35rem; background: #eef2f5; margin-left: .35rem; }
+
+        .proj-title { font-size: .95rem; font-weight:700; margin-bottom:.3rem; color:white; }
+        .proj-meta { font-size: .78rem; color: #f1f1f1; }
+
+        .progress-small { height: 8px; border-radius: 6px; overflow: hidden; background: #e9ecef; }
+        .progress-small > .bar { height:100%; }
+
+        .stat-row { font-size:.82rem; margin-top:.5rem; display:flex; justify-content:space-between; gap:.5rem; align-items:center; }
+        .muted-small { color:#f1f1f1; font-size:.78rem; }
+
+        /* Combined bar chart placeholder */
+        #project-status-chart-placeholder {
+            height: 260px;
+            border-radius: .5rem;
+            border: 1px dashed rgba(0,0,0,0.06);
+            display:flex; align-items:center; justify-content:center;
+            background: linear-gradient(180deg,#ffffff,#fbfdff);
+        }
+    </style>
+
+    <!-- Tabs Navigation -->
+    <ul class="nav nav-tabs mb-3" id="reportTabs" role="tablist" style="border-bottom: 3px solid #dee2e6;">
+        <li class="nav-item me-2" role="presentation">
+            <button class="nav-link active fw-bold text-white" id="full-report-tab" data-bs-toggle="tab" data-bs-target="#full-report" type="button" role="tab"
+                style="background-color:#000; font-size:1.1rem; border-radius:0.35rem; border:none; padding:0.6rem 1rem;">
+                <i class="bi bi-card-list me-2"></i> Detailed Project Report
+            </button>
+        </li>
+        <li class="nav-item me-2" role="presentation">
+            <button class="nav-link fw-bold text-white" id="organisational-summary-tab" data-bs-toggle="tab" data-bs-target="#organisational-summary" type="button" role="tab"
+                style="background-color:#000; font-size:1.1rem; border-radius:0.35rem; border:none; padding:0.6rem 1rem;">
+                <i class="bi bi-diagram-3 me-2"></i> Unit & Project Summary
+            </button>
+        </li>
+        <li class="nav-item me-2" role="presentation">
+            <button class="nav-link fw-bold text-white" id="project-status-tab-btn" data-bs-toggle="tab" data-bs-target="#project-status" type="button" role="tab"
+                style="background-color:#000; font-size:1.1rem; border-radius:0.35rem; border:none; padding:0.6rem 1rem;">
+                <i class="bi bi-flag-fill me-2"></i> Project Status
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-bold text-white" id="charts-only-tab-btn" data-bs-toggle="tab" data-bs-target="#charts-only" type="button" role="tab"
+                style="background-color:#000; font-size:1.1rem; border-radius:0.35rem; border:none; padding:0.6rem 1rem;">
+                <i class="bi bi-bar-chart-line me-2"></i> KPI Trends & Charts
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+
+        <!-- Tab 1: Full Report -->
+        <div class="tab-pane fade show active" id="full-report" role="tabpanel">
+            <div class="mb-2">
+                <button id="btn-download-table-tab1" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered align-middle" id="full-report-table-tab1">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Category / Unit / KPI</th>
+                            <th>Lead</th>
+                            <th>Status</th>
+                            <th>Value</th>
+                            <th>Target</th>
+                            <th>Progress %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="full-report-tbody-tab1">
+                        <tr><td colspan="7" class="text-center">Loading detailed report...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab 2: Organisational Summary -->
+        <div class="tab-pane fade" id="organisational-summary" role="tabpanel">
+            <div class="mb-2">
+                <button id="btn-download-table-tab2" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF
+                </button>
+            </div>
+
+            <!-- Unit Summary Cards -->
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-2 mb-3 text-white" id="summary-cards-tab2">
+                <div class="col text-center">Loading summary cards...</div>
+            </div>
+
+            <!-- Unit Summary Table -->
+            <div class="table-responsive mb-3">
+                <table class="table table-bordered table-sm" id="unit-summary-table-tab2">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Unit</th>
+                            <th>Total KPIs</th>
+                            <th>Achieved KPIs</th>
+                            <th>Value Sum</th>
+                            <th>Target Sum</th>
+                            <th>Progress %</th>
+                        </tr>
+                    </thead>
+                    <tbody id="unit-summary-tbody">
+                        <tr><td colspan="6" class="text-center">Loading unit summary...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Project Performance Cards -->
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-6 g-2 mb-3 text-white" id="project-performance-cards">
+                <div class="col text-center">Loading project performance...</div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Project Status -->
+        <div class="tab-pane fade" id="project-status" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="mb-0">Project Status Overview</h3>
+                <div class="muted-small">Status derivation: indicators + timeline</div>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="row g-2 mb-3" id="project-status-summary">
+                <div class="col-12 col-sm-4">
+                    <div class="summary-card status-ontrack p-3 text-white">
+                        <h5>On Track</h5>
+                        <p id="count-ontrack">-</p>
+                        <small class="muted-small">Projects meeting expected performance for the period.</small>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-4">
+                    <div class="summary-card status-risky p-3 text-white">
+                        <h5>Risky</h5>
+                        <p id="count-risky">-</p>
+                        <small class="muted-small">Projects below expected performance but within allowable timeline buffer.</small>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-4">
+                    <div class="summary-card status-offtrack p-3 text-white">
+                        <h5>Off Track</h5>
+                        <p id="count-offtrack">-</p>
+                        <small class="muted-small">Projects significantly behind schedule or performance thresholds.</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project Status Chart -->
+            <div class="mb-4">
+                <h5>Portfolio Status Distribution</h5>
+                <div id="project-status-chart-placeholder">
+                    <div id="project-status-chart-msg" class="text-center muted-small">Combined bar chart will render here</div>
+                </div>
+            </div>
+
+            <!-- Project Cards -->
+            <div class="mb-2">
+                <h5>Projects</h5>
+                <p class="muted-small">Each card shows computed status (based on indicator achievement and timeline progress).</p>
+            </div>
+
+            <div class="row g-3" id="project-status-cards">
+                <div class="col-12 d-none" id="project-status-card-template">
+                    <div class="proj-status-card p-3 text-white">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="proj-title" data-proj-name>Project name</div>
+                                <div class="proj-meta" data-proj-lead>Lead: -</div>
+                            </div>
+                            <div class="text-end">
+                                <span class="status-badge status-ontrack" data-proj-status>On Track</span>
+                                <div class="muted-small mt-1" data-proj-dates>Start - End</div>
+                            </div>
+                        </div>
+                        <div class="stat-row">
+                            <div>
+                                <div class="muted-small">Indicator Progress</div>
+                                <div class="progress-small mt-1" style="width:220px;">
+                                    <div class="bar" style="width: 60%; background: linear-gradient(90deg,#198754,#28a745);" data-prog-bar></div>
+                                </div>
+                            </div>
+                            <div class="text-end">
+                                <div class="muted-small">Timeline</div>
+                                <div class="muted-small mt-1">
+                                    <span class="timeline-pill" data-timeline-percent>45% time used</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <div class="muted-small">Indicators reported: <strong data-ind-count>0</strong></div>
+                            <div class="muted-small">Last entry: <strong data-last-entry>-</strong></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12" id="project-status-empty">
+                    <div class="alert alert-info mb-0">Project status data will appear here once loaded.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 4: KPI Charts -->
+        <div class="tab-pane fade" id="charts-only" role="tabpanel">
+            <div class="row" id="unit-charts-container">
+                <div class="col-12 text-center">Loading KPI trend charts...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+</div>
+
+
+<!-- html2canvas and jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.6.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    // ------------------ GLOBAL ELEMENTS ------------------
+    const periodLabelEl = document.getElementById('period-label');
+    const generatedEl = document.getElementById('generated-time');
+    const filterYear = document.getElementById('filter-year');
+    const filterQuarter = document.getElementById('filter-quarter');
+    const filterFrom = document.getElementById('filter-from');
+    const filterTo = document.getElementById('filter-to');
+    const btnRefresh = document.getElementById('btn-refresh');
+
+    const quarterInfoEl = document.createElement('small');
+    quarterInfoEl.className = 'text-muted ms-2';
+    filterQuarter.parentElement.appendChild(quarterInfoEl);
+
+    let cachedData = null;
+
+    // ------------------ YEAR DROPDOWN ------------------
+    const today = new Date();
+    for (let y = today.getFullYear(); y >= 2000; y--) {
+        filterYear.innerHTML += `<option value="${y}">${y}</option>`;
+    }
+    filterYear.value = today.getFullYear();
+
+    // ------------------ COLOR PALETTE ------------------
+    const colorPalette = ['#007bff','#28a745','#17a2b8','#ffc107','#dc3545','#6f42c1','#20c997','#fd7e14','#6610f2','#0dcaf0','#198754','#ff4b5c'];
+    function randomColor() { return colorPalette[Math.floor(Math.random() * colorPalette.length)]; }
+
+    // ------------------ HELPER FUNCTIONS ------------------
+    function monthNameFromYYYYMM(label){
+        const [year, month] = label.split('-').map(Number);
+        const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+        return `${monthNames[month-1]} ${year}`;
+    }
+
+    // ------------------ UPDATE MONTHS FUNCTION ------------------
+    function updateMonthInputs(manual=false) {
+        const q = filterQuarter.value;
+        const year = parseInt(filterYear.value);
+
+        if(q && q !== "all"){
+            // Quarter selected → overwrite months
+            const fromMonth = (q-1)*3 + 1;
+            const toMonth = q*3;
+            filterFrom.value = `${year}-${String(fromMonth).padStart(2,'0')}`;
+            filterTo.value = `${year}-${String(toMonth).padStart(2,'0')}`;
+            filterFrom.disabled = true;
+            filterTo.disabled = true;
+            const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+            quarterInfoEl.textContent = `Active period: ${monthNames[fromMonth-1]} – ${monthNames[toMonth-1]} ${year}`;
+        } else if(!manual){
+            // Year selected → set full year by default only if not manual
+            filterFrom.value = `${year}-01`;
+            filterTo.value = `${year}-12`;
+            filterFrom.disabled = false;
+            filterTo.disabled = false;
+            quarterInfoEl.textContent = `Active period: Jan – Dec ${year}`;
+        } else {
+            // Manual month selection → keep disabled false, don't change values
+            filterFrom.disabled = false;
+            filterTo.disabled = false;
+            const startLabel = filterFrom.value ? monthNameFromYYYYMM(filterFrom.value) : 'Jan';
+            const endLabel = filterTo.value ? monthNameFromYYYYMM(filterTo.value) : 'Dec';
+            quarterInfoEl.textContent = `Active period: ${startLabel} – ${endLabel}`;
+        }
+    }
+
+    // ------------------ EVENT LISTENERS ------------------
+    filterYear.addEventListener('change', ()=>{ updateMonthInputs(); loadFirstTab(); });
+    filterQuarter.addEventListener('change', ()=>{ updateMonthInputs(); loadFirstTab(); });
+
+    filterFrom.addEventListener('change', ()=>{ updateMonthInputs(true); loadFirstTab(); });
+    filterTo.addEventListener('change', ()=>{ updateMonthInputs(true); loadFirstTab(); });
+
+    updateMonthInputs();
+
+    // ------------------ TAB 1 ELEMENTS ------------------
+    const summaryCardsEl = document.getElementById('summary-cards-tab1');
+    const fullReportTbody = document.getElementById('full-report-tbody-tab1');
+
+    // ------------------ ADD DOWNLOAD BUTTONS ------------------
+    if(!document.getElementById('btn-download-table-tab1')){
+        const btn1 = document.createElement('button');
+        btn1.id = 'btn-download-table-tab1';
+        btn1.className = 'btn btn-sm btn-outline-primary mb-2';
+        btn1.textContent = 'Download PDF';
+        summaryCardsEl.parentElement.insertBefore(btn1, summaryCardsEl);
+    }
+    if(!document.getElementById('btn-download-table-tab2')){
+        const tab2Container = document.getElementById('organisational-summary');
+        const btn2 = document.createElement('button');
+        btn2.id = 'btn-download-table-tab2';
+        btn2.className = 'btn btn-sm btn-outline-primary mb-2';
+        btn2.textContent = 'Download PDF';
+        tab2Container.insertBefore(btn2, tab2Container.firstChild);
+    }
+
+    const tableDownloadBtnTab1 = document.getElementById('btn-download-table-tab1');
+    const tableDownloadBtnTab2 = document.getElementById('btn-download-table-tab2');
+
+    // ------------------ LOAD TAB 1 DATA ------------------
+    function loadFirstTab() {
+        btnRefresh.disabled = true;
+        btnRefresh.textContent = "Refreshing...";
+
+        const params = new URLSearchParams();
+        params.set('year', filterYear.value);
+        if (filterQuarter.value && filterQuarter.value !== "all") params.set('quarter', filterQuarter.value);
+        if (filterFrom.value) params.set('from', filterFrom.value);
+        if (filterTo.value) params.set('to', filterTo.value);
+
+        const url = `{% url 'organisational_report' %}?format=json&${params.toString()}`;
+
+        fetch(url)
+        .then(res => res.json())
+        .then(data => {
+            cachedData = data;
+
+            // --- PERIOD LABEL ---
+            if(data.projects?.length){
+                const startDates = data.projects.map(p=>p.start_date).filter(Boolean);
+                const endDates = data.projects.map(p=>p.end_date).filter(Boolean);
+                if(startDates.length && endDates.length){
+                    const minStart = startDates.sort()[0];
+                    const maxEnd = endDates.sort().reverse()[0];
+                    periodLabelEl.textContent = `From ${minStart} to ${maxEnd}`;
+                } else {
+                    periodLabelEl.textContent = data.meta.period_label || "-";
+                }
+            } else periodLabelEl.textContent = data.meta.period_label || "-";
+
+            generatedEl.textContent = new Date().toLocaleString();
+
+            // --- SUMMARY CARDS ---
+            summaryCardsEl.innerHTML = '';
+            const units = data.summary.units || [];
+            if (!units.length) summaryCardsEl.innerHTML = '<div class="col-12 text-center">No summary data available.</div>';
+            else units.forEach(u => {
+                summaryCardsEl.innerHTML += `
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2 mb-2">
+                        <div class="summary-card text-center text-white shadow-sm rounded" style="background:${randomColor()};">
+                            <h5 class="fw-bold mb-0">${u.value || 0}</h5>
+                            <p class="mb-0">${u.name || '-'}</p>
+                        </div>
+                    </div>`;
+            });
+
+            // --- FULL REPORT TABLE ---
+            let tbodyHtml = '';
+            let counter = 1;
+            const projects = data.projects || [];
+            cachedData.unitsSummary = {};
+
+            projects.forEach((project,pIdx) => {
+                tbodyHtml += `<tr class="project-row" data-toggle="project-${pIdx}"><td colspan="7"><strong>+ ${project.project_name || 'Unnamed Project'}</strong></td></tr>`;
+                (project.units || []).forEach((unit,uIdx) => {
+                    let unitValueSum = 0, unitTargetSum = 0;
+                    (unit.indicators||[]).forEach(kpi => {
+                        unitValueSum += Number(kpi.value)||0;
+                        unitTargetSum += Number(kpi.target)||0;
+                    });
+                    const unitProgress = unitTargetSum? Math.round((unitValueSum/unitTargetSum)*100):0;
+                    const uname = unit.unit_name||'Unknown Unit';
+                    if(!cachedData.unitsSummary[uname]) cachedData.unitsSummary[uname] = { total_kpis:0, achieved_kpis:0, value:0, target:0 };
+                    const uAgg = cachedData.unitsSummary[uname];
+                    uAgg.total_kpis += unit.indicators?.length||0;
+                    uAgg.achieved_kpis += (unit.indicators?.filter(k=>k.progress>=100).length||0);
+                    uAgg.value += unitValueSum;
+                    uAgg.target += unitTargetSum;
+
+                    tbodyHtml += `<tr class="collapse unit-row project-${pIdx}" data-toggle="unit-${pIdx}-${uIdx}" style="font-weight:bold;">
+                        <td></td><td colspan="3">&nbsp;&nbsp;<i class="bi bi-chevron-down me-2"></i>${unit.unit_name||'Unknown Unit'}</td>
+                        <td>${unitValueSum}</td><td>${unitTargetSum}</td><td>${unitProgress}%</td></tr>`;
+
+                    (unit.indicators||[]).forEach(kpi => {
+                        const progressVal = (kpi.progress!=null)?`${kpi.progress}%`:'-';
+                        tbodyHtml += `<tr class="collapse indicator-row unit-${pIdx}-${uIdx}">
+                            <td>${counter++}</td>
+                            <td style="padding-left:2rem;">${kpi.name||'-'}</td>
+                            <td>${project.lead||'-'}</td>
+                            <td>${kpi.status||'-'}</td>
+                            <td>${kpi.value||0}</td>
+                            <td>${kpi.target||0}</td>
+                            <td>${progressVal}</td>
+                        </tr>`;
+                    });
+                });
+            });
+            if(!projects.length) tbodyHtml = '<tr><td colspan="7" class="text-center">No project data available.</td></tr>';
+            fullReportTbody.innerHTML = tbodyHtml;
+
+            // --- TOGGLE ROWS ---
+            document.querySelectorAll('.project-row').forEach(row=>{
+                row.addEventListener('click',()=>{
+                    const cls=row.dataset.toggle;
+                    document.querySelectorAll('.'+cls).forEach(r=>r.classList.toggle('show'));
+                    const strong=row.querySelector('strong');
+                    strong.textContent = strong.textContent.startsWith('+')?strong.textContent.replace('+','-'):strong.textContent.replace('-','+');
+                });
+            });
+            document.querySelectorAll('.unit-row').forEach(row=>{
+                row.addEventListener('click',()=>{
+                    const cls=row.dataset.toggle;
+                    document.querySelectorAll('.'+cls).forEach(r=>r.classList.toggle('show'));
+                    const icon=row.querySelector('i');
+                    if(icon){icon.classList.toggle('bi-chevron-down'); icon.classList.toggle('bi-chevron-up');}
+                });
+            });
+
+            // --- PDF DOWNLOAD ---
+            if(tableDownloadBtnTab1){
+                tableDownloadBtnTab1.onclick = async function(){
+                    const tableContainer = document.getElementById('full-report-table-tab1');
+                    if(tableContainer) await generatePDF(tableContainer, `Organisational_Report_Tab1_${new Date().toISOString().slice(0,10)}.pdf`);
+                }
+            }
+            if(tableDownloadBtnTab2){
+                const table2Container = document.getElementById('unit-summary-table-tab2');
+                if(table2Container) tableDownloadBtnTab2.onclick = async function(){
+                    await generatePDF(table2Container, `Organisational_Report_Tab2_${new Date().toISOString().slice(0,10)}.pdf`);
+                }
+            }
+
+            // --- RENDER OTHER TABS ---
+            renderTab2();
+            renderTab3();
+            renderProjectStatus();
+        })
+        .catch(err=>{
+            console.error(err);
+            fullReportTbody.innerHTML='<tr><td colspan="7" class="text-center text-danger">Failed to load data.</td></tr>';
+        })
+        .finally(()=>{
+            btnRefresh.disabled=false;
+            btnRefresh.textContent="Refresh";
+        });
+    }
+
+    btnRefresh.addEventListener('click',()=>{ loadFirstTab(); });
+    loadFirstTab();
+
+    // ------------------ PDF GENERATOR ------------------
+    async function generatePDF(element, filename) {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const pageHeight = pdf.internal.pageSize.getHeight();
+        const margin = 10;
+        const contentWidth = pageWidth - margin * 2;
+
+        const canvas = await html2canvas(element, {
+            scale: 1.3,
+            useCORS: true,
+            logging: false,
+            backgroundColor: '#ffffff'
+        });
+
+        const imgData = canvas.toDataURL('image/jpeg', 0.6);
+        const imgProps = pdf.getImageProperties(imgData);
+        const imgHeight = (imgProps.height * contentWidth) / imgProps.width;
+
+        let heightLeft = imgHeight;
+        let position = 40;
+
+        pdf.setFontSize(14);
+        pdf.text("Organisational Report", pageWidth / 2, 15, { align: "center" });
+        pdf.setFontSize(10);
+        pdf.text(`Period: ${document.querySelector('#period-label')?.textContent || '-'}`, margin, 22);
+        pdf.text(`Generated: ${new Date().toLocaleString()}`, margin, 28);
+
+        pdf.addImage(imgData, 'JPEG', margin, position, contentWidth, imgHeight, '', 'FAST');
+        heightLeft -= pageHeight - position;
+
+        while (heightLeft > 0) {
+            pdf.addPage();
+            position = 10;
+            pdf.addImage(imgData, 'JPEG', margin, position - heightLeft, contentWidth, imgHeight, '', 'FAST');
+            heightLeft -= pageHeight - 20;
+        }
+
+        const totalPages = pdf.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            pdf.setPage(i);
+            pdf.setFontSize(9);
+            pdf.text(`Page ${i} of ${totalPages}`, pageWidth / 2, pageHeight - 10, { align: "center" });
+        }
+
+        pdf.save(filename);
+    }
+
+    // ------------------ TAB 2 ------------------
+    function renderTab2(){
+        if(!cachedData) return;
+
+        const unitSummaryTbody = document.getElementById('unit-summary-tbody');
+        const projectPerfContainer = document.getElementById('project-performance-cards');
+        const summaryCardsTab2 = document.getElementById('summary-cards-tab2');
+
+        unitSummaryTbody.innerHTML = '';
+        summaryCardsTab2.innerHTML = '';
+        projectPerfContainer.innerHTML = '';
+
+        const unitsSummaryArr = Object.entries(cachedData.unitsSummary||{}).map(([name,u])=>{
+            const progress = u.target ? Math.round((u.value/u.target)*100) : 0;
+            return {...u, name, progress};
+        });
+
+        // Populate Unit Table
+        unitsSummaryArr.forEach(u=>{
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${u.name}</td>
+                <td>${u.total_kpis}</td>
+                <td>${u.achieved_kpis}</td>
+                <td>${u.value}</td>
+                <td>${u.target}</td>
+                <td>${u.progress}%</td>
+            `;
+            unitSummaryTbody.appendChild(tr);
+        });
+
+        // Populate Project Performance Cards
+        (cachedData.projects||[]).forEach(p=>{
+            const allKPIs = (p.units||[]).flatMap(u=>u.indicators||[]);
+            const totalKpis = allKPIs.length;
+            const achievedKpis = allKPIs.filter(k=>k.progress>=100).length;
+            const avgProgress = totalKpis ? (allKPIs.reduce((sum,k)=>sum+(k.value||0),0) / allKPIs.reduce((sum,k)=>sum+(k.target||0),0) *100 || 0) : 0;
+
+            projectPerfContainer.innerHTML += `
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2 mb-2">
+                    <div class="summary-card text-center text-white shadow-sm rounded" style="background:${randomColor()};">
+                        <h5 class="fw-bold mb-0">${p.project_name||'-'}</h5>
+                        <p class="mb-0">Total KPIs: ${totalKpis}</p>
+                        <p class="mb-0">Achieved: ${achievedKpis}</p>
+                        <p class="mb-0">Avg Progress: ${Math.round(avgProgress)}%</p>
+                    </div>
+                </div>`;
+        });
+
+        // Populate Summary Cards
+        unitsSummaryArr.forEach(u=>{
+            summaryCardsTab2.innerHTML += `
+                <div class="col-6 col-sm-4 col-md-3 col-lg-2 mb-2">
+                    <div class="summary-card text-center text-white shadow-sm rounded" style="background:${randomColor()};">
+                        <h5 class="fw-bold mb-0">${u.total_kpis}</h5>
+                        <p class="mb-0">${u.name}</p>
+                        <p class="mb-0">Achieved: ${u.achieved_kpis}</p>
+                        <p class="mb-0">Progress: ${u.progress}%</p>
+                    </div>
+                </div>`;
+        });
+    }
+
+    // ------------------ TAB 3 (Charts) ------------------
+    const chartInstances = {};
+
+    function renderTab3(){
+        if(!cachedData) return;
+        const chartsData = cachedData.charts || [];
+        const unitChartsContainer = document.getElementById('unit-charts-container');
+
+        Object.values(chartInstances).forEach(c=>c.destroy());
+        Object.keys(chartInstances).forEach(k=>delete chartInstances[k]);
+        unitChartsContainer.innerHTML = '';
+
+        if(!chartsData.length){
+            unitChartsContainer.innerHTML='<div class="col-12 text-center">No data to display.</div>';
+            return;
+        }
+
+        chartsData.forEach((unit,idx)=>{
+            const canvasId = `unit-chart-${idx}`;
+            const colDiv = document.createElement('div');
+            colDiv.className='col-12 col-md-6 mb-5';
+            colDiv.style.position = 'relative';
+            colDiv.style.height = '350px';
+
+            const btnPNG = document.createElement('button');
+            btnPNG.className='btn btn-sm btn-outline-primary mb-3';
+            btnPNG.textContent='Download PNG';
+            colDiv.appendChild(btnPNG);
+
+            const canvas = document.createElement('canvas');
+            canvas.id = canvasId;
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            colDiv.appendChild(canvas);
+            unitChartsContainer.appendChild(colDiv);
+
+            // MONTHLY DATA
+            const allMonths = [];
+            const allLabels = [];
+            for(let m=1;m<=12;m++){
+                const monthStr = String(m).padStart(2,'0');
+                const label = `${filterYear.value}-${monthStr}`;
+                allMonths.push(label);
+                allLabels.push(monthNameFromYYYYMM(label));
+            }
+            const monthlyData = unit.monthly || {};
+            const dataVals = allMonths.map(l => Number(monthlyData[l]||0));
+
+            chartInstances[canvasId] = new Chart(canvas.getContext('2d'),{
+                type:'line',
+                data:{
+                    labels: allLabels,
+                    datasets:[{
+                        label: unit.unit || `Unit ${idx+1}`,
+                        data: dataVals,
+                        borderColor: randomColor(),
+                        backgroundColor:'rgba(0,0,0,0)',
+                        tension:0.3,
+                        fill:false,
+                        pointRadius:4
+                    }]
+                },
+                options:{
+                    responsive:true,
+                    maintainAspectRatio:false,
+                    plugins:{
+                        legend:{display:true, position:'top'},
+                        title:{display:false}
+                    },
+                    scales:{
+                        y:{beginAtZero:true, ticks:{stepSize:10}},
+                        x:{ticks:{maxRotation:0,minRotation:0}}
+                    }
+                }
+            });
+
+            btnPNG.addEventListener('click', ()=>{
+                const link = document.createElement('a');
+                link.download = `${unit.unit || 'chart'}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        });
+    }
+
+// ------------------ PROJECT STATUS TAB ------------------
+// We'll use the server-computed project_status_overview (so time/maturity/time_elapsed_pct is respected).
+let projectStatusChart = null;
+
+function renderProjectStatus() {
+    if (!cachedData) return;
+
+    // Helper function for readable date formatting: 12-Sep-2025
+    function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        const d = new Date(dateStr);
+        if (isNaN(d)) return dateStr; // fallback for non-date strings
+        const day = String(d.getDate()).padStart(2, '0');
+        const month = d.toLocaleString('en-GB', { month: 'short' });
+        const year = d.getFullYear();
+        return `${day}-${month}-${year}`;
+    }
+
+    // clear cards area
+    const cardsContainer = document.getElementById('project-status-cards');
+    if (!cardsContainer) return;
+    cardsContainer.innerHTML = '';
+
+    // Use project_status_overview if present
+    const overview = cachedData.project_status_overview || {};
+    const projectsOverviewList = overview.projects || [];
+    const counts = overview.counts || { on_track: 0, risky: 0, off_track: 0 };
+    const totalProjects = counts.on_track + counts.risky + counts.off_track || 1;
+
+    // Render project cards
+    const projectsToRender = projectsOverviewList.length ? projectsOverviewList : (cachedData.projects || []).map(p => ({
+        id: p.project_id,
+        name: p.project_name,
+        lead: p.lead,
+        progress: p.project_progress,
+        time_elapsed_pct: p.time_elapsed_pct,
+        status_label: p.project_status_label,
+        status_class: p.project_status_class,
+        start_date: p.project_start,
+        end_date: p.project_end
+    }));
+
+    projectsToRender.forEach(pr => {
+        const status = pr.status_label || 'Unknown';
+        const progress = (pr.progress != null) ? pr.progress : '-';
+        const maturity = (pr.time_elapsed_pct === null || pr.time_elapsed_pct === undefined) ? 'N/A' : `${pr.time_elapsed_pct}%`;
+
+        // Apply date formatting here
+        const startDateFormatted = formatDate(pr.start_date);
+        const endDateFormatted = formatDate(pr.end_date);
+        const dates = (pr.start_date || pr.end_date) ? `${startDateFormatted} → ${endDateFormatted}` : '';
+
+        let bg;
+        if (status === 'On Track') bg = '#28a745';
+        else if (status === 'Risky') bg = '#ffc107';
+        else if (status === 'Off Track') bg = '#dc3545';
+        else bg = randomColor();
+
+        cardsContainer.innerHTML += `
+            <div class="col-6 col-sm-4 col-md-3 col-lg-2 mb-2">
+                <div class="summary-card text-white shadow-sm rounded p-3" style="background:${bg};">
+                    <h5 class="fw-bold mb-1" title="${pr.name}">${pr.name}</h5>
+                    <p class="mb-0">Status: <strong>${status}</strong></p>
+                    <p class="mb-0">Avg Progress: <strong>${progress}%</strong></p>
+                    <p class="mb-0">Maturity: <small>${maturity}</small></p>
+                    <p class="mb-0 muted-small">${dates}</p>
+                </div>
+            </div>`;
+    });
+
+    // Update summary counts cards (top of tab)
+    const summaryContainer = document.getElementById('project-status-summary');
+    if (summaryContainer) {
+        summaryContainer.innerHTML = `
+            <div class="col-12 col-sm-4">
+                <div class="summary-card status-ontrack p-3 text-white">
+                    <h5>On Track</h5>
+                    <p id="count-ontrack">${counts.on_track}</p>
+                    <small class="muted-small">Projects meeting expected performance.</small>
+                </div>
+            </div>
+            <div class="col-12 col-sm-4">
+                <div class="summary-card status-risky p-3 text-dark" style="background:#ffc107;">
+                    <h5>Risky</h5>
+                    <p id="count-risky">${counts.risky}</p>
+                    <small class="muted-small">Projects below expected performance.</small>
+                </div>
+            </div>
+            <div class="col-12 col-sm-4">
+                <div class="summary-card status-offtrack p-3 text-white" style="background:#dc3545;">
+                    <h5>Off Track</h5>
+                    <p id="count-offtrack">${counts.off_track}</p>
+                    <small class="muted-small">Projects significantly behind schedule.</small>
+                </div>
+            </div>`;
+    }
+
+    // Render doughnut chart
+    const chartPlaceholder = document.getElementById('project-status-chart-placeholder');
+    if (chartPlaceholder) {
+        chartPlaceholder.innerHTML = '';
+        const canvas = document.createElement('canvas');
+        canvas.id = 'project-status-doughnut-chart';
+        canvas.style.maxHeight = '320px';
+        canvas.style.width = '100%';
+        chartPlaceholder.appendChild(canvas);
+
+        if (projectStatusChart && typeof projectStatusChart.destroy === 'function') {
+            projectStatusChart.destroy();
+            projectStatusChart = null;
+        }
+
+        const labels = ["On Track", "Risky", "Off Track"];
+        const dataVals = [counts.on_track, counts.risky, counts.off_track];
+        const bgColors = ['#28a745', '#ffc107', '#dc3545'];
+
+        // Filter out zero values completely
+        const filteredLabels = [];
+        const filteredVals = [];
+        const filteredColors = [];
+        dataVals.forEach((v, i) => {
+            if (v > 0) {
+                filteredLabels.push(labels[i]);
+                filteredVals.push(v);
+                filteredColors.push(bgColors[i]);
+            }
+        });
+
+        const filteredTotal = filteredVals.reduce((a, b) => a + b, 0);
+
+        // Round percentages so they add up to 100%
+        let rawPercents = filteredVals.map(v => (v / filteredTotal) * 100);
+        let roundedPercents = rawPercents.map(p => Math.floor(p));
+        let remainder = 100 - roundedPercents.reduce((a, b) => a + b, 0);
+        if (remainder !== 0) {
+            const fracParts = rawPercents.map((p, i) => ({ i, frac: p - Math.floor(p) }))
+                .sort((a, b) => b.frac - a.frac);
+            for (let j = 0; j < Math.abs(remainder); j++) {
+                if (remainder > 0) roundedPercents[fracParts[j].i]++;
+                else roundedPercents[fracParts[fracParts.length - 1 - j].i]--;
+            }
+        }
+
+        projectStatusChart = new Chart(canvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+                labels: filteredLabels,
+                datasets: [{
+                    data: filteredVals,
+                    backgroundColor: filteredColors,
+                    borderColor: '#fff',
+                    borderWidth: 2,
+                    cutout: '45%'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: {
+                            generateLabels: function (chart) {
+                                const data = chart.data;
+                                if (!data.labels.length) return [];
+                                const total = data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                return data.labels.map((label, i) => {
+                                    const value = data.datasets[0].data[i];
+                                    const pct = Math.round((value / total) * 100);
+                                    return {
+                                        text: `${label}: ${value} (${pct}%)`,
+                                        fillStyle: data.datasets[0].backgroundColor[i],
+                                        strokeStyle: '#fff',
+                                        lineWidth: 1,
+                                        hidden: isNaN(value),
+                                        index: i
+                                    };
+                                });
+                            }
+                        }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                const val = context.raw;
+                                const total = context.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+                                const pct = Math.round((val / total) * 100);
+                                return `${context.label}: ${val} projects (${pct}%)`;
+                            }
+                        }
+                    },
+                    datalabels: {
+                        color: '#fff',
+                        font: { weight: 'normal', size: 13 },
+                        formatter: (value, ctx) => {
+                            const total = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+                            const pct = Math.round((value / total) * 100);
+                            return pct > 0 ? `${pct}%` : '';
+                        }
+                    },
+                    title: { display: false }
+                }
+            },
+            plugins: [ChartDataLabels]
+        });
+    }
+}
+
+
+});
+</script>
+
+
+
+
+
+<style>
+body { font-family: "Roboto","Helvetica",sans-serif; font-size:0.9rem; background:#f8f9fa; }
+.report-header { background-color:#1f4e79;color:white;padding:1rem 1.5rem;border-radius:0.25rem; }
+.section-title { border-bottom:2px solid #1f4e79;margin-bottom:0.75rem;padding-bottom:0.25rem;font-size:1.1rem;font-weight:500; }
+.table thead { background-color:#e9ecef;font-weight:500; }
+.table-striped>tbody>tr:nth-of-type(odd) { background-color: rgba(0,0,0,.05); }
+.summary-box { padding:1rem;border-radius:0.25rem;background:#fff;box-shadow:0 0.125rem 0.25rem rgba(0,0,0,.075);margin-bottom:1rem; }
+.chart-container { margin:1.5rem 0;text-align:center; }
+.btn-back { min-width:180px;white-space:nowrap; }
+</style>
+{% endblock %}

@@ -1,0 +1,419 @@
+{% extends "core/base.html" %}
+{% load static %}
+{% block title %}Multi-Year Project Reports{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+
+<div class="container mt-4">
+
+    <!-- ---------------- Back Button ---------------- -->
+    <div class="mb-2">
+        <a href="{% url 'reports' %}" class="btn btn-light btn-sm">&larr; Back</a>
+    </div>
+
+    <!-- ---------------- Report Title ---------------- -->
+    <div class="p-3 mb-4 text-white" style="background-color: #0d3b66; border-radius:5px;">
+        <h2 class="mb-1">{{ report_title }}</h2>
+        <small>{{ report_description }}</small>
+    </div>
+
+    <!-- ---------------- Filters ---------------- -->
+    <form id="reportFilters" class="row g-3 mb-4" method="get">
+
+        <!-- Year From -->
+        <div class="col-md-2">
+            <label for="year_from" class="form-label">Year From</label>
+            <select id="year_from" name="year_from" class="form-select">
+                {% for y in year_choices %}
+                    <option value="{{ y }}" {% if y == year_from %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Year To -->
+        <div class="col-md-2">
+            <label for="year_to" class="form-label">Year To</label>
+            <select id="year_to" name="year_to" class="form-select">
+                {% for y in year_choices %}
+                    <option value="{{ y }}" {% if y == year_to %}selected{% endif %}>{{ y }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Month From -->
+        <div class="col-md-2">
+            <label for="month_from" class="form-label">Month From</label>
+            <select id="month_from" name="month_from" class="form-select">
+                {% for m, m_name in month_choices %}
+                    <option value="{{ m }}" {% if m == month_from %}selected{% endif %}>{{ m_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Month To -->
+        <div class="col-md-2">
+            <label for="month_to" class="form-label">Month To</label>
+            <select id="month_to" name="month_to" class="form-select">
+                {% for m, m_name in month_choices %}
+                    <option value="{{ m }}" {% if m == month_to %}selected{% endif %}>{{ m_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Projects -->
+        <div class="col-md-2">
+            <label for="projects" class="form-label">Projects</label>
+            <select id="projects" name="projects" class="form-select" multiple>
+                <option value="all" {% if show_all_projects %}selected{% endif %}>Show All</option>
+                {% for project in projects %}
+                    <option value="{{ project.id }}"
+                        {% if project.id|stringformat:"s" in selected_projects %}selected{% endif %}>
+                        {{ project.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Indicators / KPIs -->
+        <div class="col-md-2">
+            <label for="kpis" class="form-label">Indicators / KPIs</label>
+            <select id="kpis" name="kpis" class="form-select" multiple>
+                <option value="all" {% if show_all_kpis %}selected{% endif %}>Show All</option>
+                {% for kpi in kpis %}
+                    <option value="{{ kpi.id }}"
+                        {% if kpi.id|stringformat:"s" in selected_kpis %}selected{% endif %}>
+                        {{ kpi.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Units -->
+        <div class="col-md-2">
+            <label for="units" class="form-label">Units</label>
+            <select id="units" name="units" class="form-select" multiple>
+                <option value="all" {% if show_all_units %}selected{% endif %}>Show All</option>
+                {% for unit in units %}
+                    <option value="{{ unit }}" {% if unit in selected_units %}selected{% endif %}>
+                        {{ unit }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Aggregate Quarterly -->
+        <div class="col-md-2">
+            <label for="aggregate_quarterly" class="form-label">Aggregate Quarterly</label>
+            <select id="aggregate_quarterly" name="aggregate_quarterly" class="form-select">
+                <option value="0" {% if not aggregate_quarterly %}selected{% endif %}>No</option>
+                <option value="1" {% if aggregate_quarterly %}selected{% endif %}>Yes</option>
+            </select>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="col-12">
+            <button type="submit" class="btn btn-primary mt-2">Apply Filters</button>
+        </div>
+    </form>
+
+    <!-- ---------------- Tabs ---------------- -->
+    <ul class="nav nav-tabs" id="reportTabs" role="tablist">
+
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-1">
+                KPI Trends
+            </button>
+        </li>
+
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-2">
+                KPI vs Target
+            </button>
+        </li>
+
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-3">
+                Average Project Progress
+            </button>
+        </li>
+
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-4">
+                Archived Projects
+            </button>
+        </li>
+
+    </ul>
+
+    <div class="tab-content mt-3">
+
+        <!-- KPI Trends -->
+        <div class="tab-pane fade show active" id="tab-1">
+            <div class="d-flex justify-content-end mb-2">
+                <button class="btn btn-sm btn-secondary" onclick="downloadChart('kpiTrendChart','KPI_Trends')">
+                    Download Chart
+                </button>
+            </div>
+            <canvas id="kpiTrendChart" style="max-height:400px;"></canvas>
+        </div>
+
+        <!-- KPI vs Target -->
+        <div class="tab-pane fade" id="tab-2">
+            <div class="d-flex justify-content-end mb-2">
+                <button class="btn btn-sm btn-secondary" onclick="downloadChart('kpiVsTargetChart','KPI_vs_Target')">
+                    Download Chart
+                </button>
+            </div>
+            <canvas id="kpiVsTargetChart" style="max-height:400px;"></canvas>
+        </div>
+
+        <!-- Project Status / Avg Project Progress -->
+        <div class="tab-pane fade" id="tab-3">
+            <div class="d-flex justify-content-end mb-2">
+                <button class="btn btn-sm btn-secondary" onclick="downloadChart('projectStatusChart','Avg_Project_Progress')">
+                    Download Chart
+                </button>
+            </div>
+            <canvas id="projectStatusChart" style="max-height:400px;"></canvas>
+        </div>
+
+        <!-- Archived Projects -->
+        <div class="tab-pane fade" id="tab-4">
+            <div class="d-flex justify-content-end mb-2">
+                <button class="btn btn-sm btn-secondary" onclick="downloadChart('archivedProjectsChart','Archived_Projects')">
+                    Download Chart
+                </button>
+            </div>
+
+            <h5 class="text-center mb-2">Archived Projects Summary</h5>
+
+            <canvas id="archivedProjectsChart" style="max-height:400px;"></canvas>
+        </div>
+
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+const chartData = {{ chart_data_json|safe }};
+
+// ---------------- Month Sorting ----------------
+function getSortedLabels() {
+    const months = {
+        "January": 1, "February": 2, "March": 3,
+        "April": 4, "May": 5, "June": 6,
+        "July": 7, "August": 8, "September": 9,
+        "October": 10, "November": 11, "December": 12
+    };
+
+    let labelSet = new Set();
+    chartData.forEach(c => Object.keys(c.data).forEach(key => labelSet.add(key)));
+
+    return Array.from(labelSet).sort((a, b) => (months[a] || 99) - (months[b] || 99));
+}
+
+const labels = getSortedLabels();
+
+// ---------------- Colors ----------------
+function randomColor(seed) {
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++)
+        hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+    return '#' + ((hash & 0x00FFFFFF).toString(16).padStart(6,'0'));
+}
+
+// ---------------- Group by Unit ----------------
+function groupByUnit(data) {
+    const grouped = {};
+    data.forEach(c => {
+        const key = c.unit || "Other";
+        if (!grouped[key]) grouped[key] = { actual: {}, target: {} };
+
+        Object.entries(c.data).forEach(([k,v]) => {
+            grouped[key].actual[k] = (grouped[key].actual[k] || 0) + v;
+        });
+
+        if (c.target) {
+            Object.entries(c.target).forEach(([k,v]) => {
+                grouped[key].target[k] = (grouped[key].target[k] || 0) + v;
+            });
+        }
+    });
+
+    return grouped;
+}
+
+const groupedUnits = groupByUnit(chartData);
+
+// ---------------- Plugin: Value Labels ----------------
+const valueLabels = {
+    id: "valueLabels",
+    afterDatasetsDraw(chart, args, pluginOptions) {
+        const { ctx } = chart;
+
+        chart.data.datasets.forEach((dataset, index) => {
+            const meta = chart.getDatasetMeta(index);
+            if (!meta.hidden) {
+                meta.data.forEach((element, i) => {
+                    const value = dataset.data[i];
+                    if (value === 0) return;
+
+                    ctx.fillStyle = '#000';
+                    ctx.font = "10px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillText(value, element.x, element.y - 5);
+                });
+            }
+        });
+    }
+};
+
+// ---------------- KPI Trend Chart ----------------
+const kpiTrendChart = new Chart(
+    document.getElementById('kpiTrendChart'),
+    {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: Object.entries(groupedUnits)
+                .map(([unit, values]) => ({
+                    label: `Actual - ${unit}`,
+                    data: labels.map(l => values.actual[l] || 0),
+                    borderColor: randomColor(`actual-${unit}`),
+                    backgroundColor: 'rgba(0,123,255,0.2)',
+                    fill: true,
+                    tension: 0.3
+                }))
+        },
+        options: { 
+            responsive: true,
+            plugins: { legend: { position: 'top' }},
+            scales: { y: { beginAtZero: true } }
+        }
+    }
+);
+
+// ---------------- KPI vs Target Chart ----------------
+const kpiVsTargetChart = new Chart(
+    document.getElementById('kpiVsTargetChart'),
+    {
+        type: 'bar',
+        plugins: [valueLabels],
+        data: {
+            labels: labels,
+            datasets: Object.entries(groupedUnits).flatMap(([unit, values]) => [
+                {
+                    label: `Actual - ${unit}`,
+                    type: 'bar',
+                    data: labels.map(l => values.actual[l] || 0),
+                    backgroundColor: randomColor(`bar-${unit}`)
+                },
+                {
+                    label: `Target - ${unit}`,
+                    type: 'line',
+                    data: labels.map(l => values.target[l] || 0),
+                    borderColor: randomColor(`target-${unit}`),
+                    borderDash: [5, 5],
+                    fill: false,
+                    tension: 0.2,
+                    pointRadius: 0
+                }
+            ])
+        },
+        options: { 
+            responsive: true,
+            plugins: { legend: { position: 'top' }},
+            scales: { y: { beginAtZero: true } }
+        }
+    }
+);
+
+// ---------------- Project Status (Exclude Archived, show % labels) ----------------
+const activeProjects = chartData.filter(c => !c.archived);
+const uniqueProjects = [...new Set(activeProjects.map(c => c.project))];
+
+const projectTotals = uniqueProjects.map(project =>
+    activeProjects
+        .filter(c => c.project === project)
+        .reduce((sum, c) => sum + Object.values(c.data).reduce((a,b)=>a+b,0), 0)
+);
+
+const projectStatusChart = new Chart(
+    document.getElementById('projectStatusChart'),
+    {
+        type: 'doughnut',
+        data: {
+            labels: uniqueProjects,
+            datasets: [{
+                data: projectTotals,
+                backgroundColor: uniqueProjects.map(p => randomColor(`proj-${p}`))
+            }]
+        },
+        options: { 
+            responsive: true,
+            plugins: {
+                legend: { position: 'right' },
+                datalabels: {
+                    color: '#fff',
+                    formatter: (value, ctx) => {
+                        const sum = ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);
+                        const percent = ((value / sum) * 100).toFixed(1);
+                        return percent + '%';
+                    },
+                    font: { weight: 'bold', size: 14 }
+                }
+            }
+        },
+        plugins: [ChartDataLabels]
+    }
+);
+
+// ---------------- Archived Projects Chart ----------------
+const archivedSet = chartData.filter(c => c.archived);
+const archivedUnique = [...new Set(archivedSet.map(c => c.project))];
+
+const archivedTotals = archivedUnique.map(project =>
+    archivedSet
+        .filter(c => c.project === project)
+        .reduce((sum, c) => sum + Object.values(c.data).reduce((a,b)=>a+b,0), 0)
+);
+
+const archivedProjectsChart = new Chart(
+    document.getElementById('archivedProjectsChart'),
+    {
+        type: 'bar',
+        plugins: [valueLabels],
+        data: {
+            labels: archivedUnique,
+            datasets: [{
+                label: "Archived KPI Total",
+                data: archivedTotals,
+                backgroundColor: "rgba(54,162,235,0.5)",
+                borderColor: "rgba(54,162,235,1)",
+                borderWidth: 1
+            }]
+        },
+        options: { 
+            responsive: true,
+            plugins: { legend: { display: false }},
+            scales: { y: { beginAtZero: true }}
+        }
+    }
+);
+
+// ---------------- Download Function ----------------
+function downloadChart(chartId, filename) {
+    const link = document.createElement('a');
+    link.href = document.getElementById(chartId).toDataURL("image/png");
+    link.download = filename + ".png";
+    link.click();
+}
+</script>
+
+
+{% endblock %}

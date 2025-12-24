@@ -1,0 +1,101 @@
+{% extends "core/base.html" %}
+{% load static %}
+
+{% block title %}Monthly Data Tools | PRICHO Dashboard{% endblock %}
+
+{% block content %}
+<!-- Zoom-in animation wrapper -->
+<div class="container py-4 page-zoom" style="max-width: 700px; transition: transform 0.3s ease-out;">
+
+    <!-- Welcome Section -->
+    <div class="text-center mb-4">
+        <h1 class="text-primary fw-bold mb-2" style="margin-top: -10px; font-size: 1.75rem;">
+            Monthly Data Collection & Reporting Tools
+        </h1>
+        <p class="lead mt-2 text-secondary">
+            These tools are designed to support <strong>accurate monthly data collection and reporting</strong> 
+            across all active projects under <strong>PRICHO</strong>.
+        </p>
+        <p class="text-muted mb-3">
+            Each downloadable template provides a standardized format for capturing project performance data.  
+            Field staff and M&E teams should record indicator values, include comments for data explanations, 
+            and reference any related registers or data sources used in the process.
+        </p>
+        <p class="fw-semibold text-dark mt-3 mb-0">
+            <i class="bi bi-info-circle-fill text-primary"></i>  
+            <strong>Instruction:</strong>  
+            Select a project below to generate its <strong>monthly data collection form (PDF)</strong>.  
+            Submit it together with supporting tools or documentation where applicable.
+        </p>
+    </div>
+
+    <!-- Custom styles for hover effects -->
+    <style>
+        /* Page zoom-in animation */
+        .page-zoom {
+            transform: scale(0.95);
+            opacity: 0;
+            animation: zoomIn 0.25s forwards;
+        }
+        @keyframes zoomIn {
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* Row highlight on hover */
+        .list-group-item:hover {
+            background-color: #f1f7ff;
+        }
+
+        /* Button hover effect */
+        .btn-outline-danger:hover {
+            background-color: #dc3545;
+            color: #fff;
+            border-color: #dc3545;
+        }
+    </style>
+
+    <!-- Project List -->
+    <div class="card shadow-sm border-0 mx-auto" style="max-width: 560px;">
+        <div class="card-header text-white fw-bold text-center"
+             style="background: linear-gradient(90deg, #0d6efd 0%, #0b5ed7 100%);">
+            Active Projects
+        </div>
+
+        <div class="card-body p-0">
+            {% if projects %}
+                <ul class="list-group list-group-flush">
+                    {% for project in projects %}
+                    <li class="list-group-item d-flex align-items-center px-3 py-2"
+                        style="border-bottom: 1px solid #dee2e6;">
+
+                        <!-- Number + Project Name -->
+                        <div class="d-flex align-items-center" style="flex: 1; gap: 8px; font-size: 0.9rem;">
+                            <span class="badge bg-primary" style="width: 28px; text-align: center; font-size: 0.8rem;">
+                                {{ forloop.counter }}
+                            </span>
+                            <span class="fw-semibold text-dark" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                {{ project.name }}
+                            </span>
+                        </div>
+
+                        <!-- Download Button -->
+                        <a href="{% url 'generate_data_tool' project.id 'pdf' %}" 
+                           class="btn btn-outline-danger flex-none"
+                           style="font-size: 0.78rem; padding: 4px 6px; min-width: 70px; max-width: 70px; height: 28px; line-height: 1; white-space: nowrap;">
+                            Download
+                        </a>
+
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-center text-muted py-3 mb-0">No active projects found.</p>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
